@@ -41,8 +41,29 @@ async function dispatch(tool, params) {
       body: isPost ? JSON.stringify(params) : undefined,
       signal: ctrl.signal
     })
-    const json = await res.json().catch(() => null)
-    if (!json) throw new EngineError('The source returned something unreadable.', 'bad_body')
+    const cType = (res.headers.get('content-type') || '').toLowerCase()
+    if (cType.startsWith('image/')) {
+      const blob = await res.blob()
+      const objUrl = URL.createObjectURL(blob)
+      return { ok: true, data: { image: objUrl, url: objUrl, contentType: cType } }
+    }
+    if (cType.startsWith('audio/')) {
+      const blob = await res.blob()
+      const objUrl = URL.createObjectURL(blob)
+      return { ok: true, data: { audio: objUrl, url: objUrl, contentType: cType } }
+    }
+    if (cType.startsWith('video/')) {
+      const blob = await res.blob()
+      const objUrl = URL.createObjectURL(blob)
+      return { ok: true, data: { video: objUrl, url: objUrl, contentType: cType } }
+    }
+    const text = await res.text()
+    let json = null
+    try { json = JSON.parse(text) } catch {}
+    if (!json) {
+      if (res.ok && text.trim()) return { ok: true, data: { result: text.trim() } }
+      throw new EngineError('The source returned something unreadable.', 'bad_body')
+    }
     if (json.ok === false) {
       const code = json.error?.code || 'source'
       throw new EngineError(FRIENDLY[code] || json.error?.message || 'The source refused that request.', code)
