@@ -6,6 +6,13 @@ export async function onRequestGet({ request }) {
     return new Response('Missing or invalid url parameter', { status: 400 })
   }
 
+  let parsed
+  try {
+    parsed = new URL(target)
+  } catch {
+    return new Response('Invalid URL', { status: 400 })
+  }
+
   const upstreamHeaders = new Headers()
   const range = request.headers.get('Range')
   if (range) upstreamHeaders.set('Range', range)
@@ -13,6 +20,21 @@ export async function onRequestGet({ request }) {
     'User-Agent',
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
   )
+  upstreamHeaders.set('Accept', '*/*')
+  upstreamHeaders.set('Accept-Language', 'en-US,en;q=0.9')
+
+  // Host-specific Referer so CDNs like video.twimg.com / tiktokcdn allow playback
+  const host = parsed.hostname.toLowerCase()
+  if (host.includes('twimg.com') || host.includes('twitter.com') || host.includes('x.com')) {
+    upstreamHeaders.set('Referer', 'https://x.com/')
+    upstreamHeaders.set('Origin', 'https://x.com')
+  } else if (host.includes('tiktok')) {
+    upstreamHeaders.set('Referer', 'https://www.tiktok.com/')
+  } else if (host.includes('instagram') || host.includes('cdninstagram') || host.includes('fbcdn')) {
+    upstreamHeaders.set('Referer', 'https://www.instagram.com/')
+  } else {
+    upstreamHeaders.set('Referer', `${parsed.protocol}//${parsed.host}/`)
+  }
 
   try {
     const upstream = await fetch(target, {
@@ -26,7 +48,7 @@ export async function onRequestGet({ request }) {
     }
 
     const resHeaders = new Headers()
-    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'cache-control']) {
+    for (const h of ['content-type', 'content-length', 'content-range', 'cache-control']) {
       const val = upstream.headers.get(h)
       if (val) resHeaders.set(h, val)
     }

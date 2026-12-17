@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import PillNav from './components/PillNav.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
@@ -9,6 +9,12 @@ import ToolPage from './views/ToolPage.jsx'
 import { bySlug } from './data/tools.js'
 import { onToast } from './lib/bus.js'
 import { RiCheckLine, RiErrorWarningLine } from 'react-icons/ri'
+
+function forceScrollTop() {
+  window.scrollTo(0, 0)
+  document.documentElement.scrollTop = 0
+  document.body.scrollTop = 0
+}
 
 function parseRoute(pathname) {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/'
@@ -28,7 +34,17 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [toasts, setToasts] = useState([])
 
+  // Reset scroll position immediately on every view or tool change
+  useLayoutEffect(() => {
+    forceScrollTop()
+    const raf = requestAnimationFrame(forceScrollTop)
+    return () => cancelAnimationFrame(raf)
+  }, [view, activeTool?.slug])
+
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
     const off = onToast(({ message, tone }) => {
       const id = crypto.randomUUID()
       setToasts((t) => [...t, { id, message, tone }])
@@ -43,6 +59,7 @@ export default function App() {
       setView(route.view)
       setActiveTool(route.tool)
       setToolInitialValues(null)
+      forceScrollTop()
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -72,7 +89,7 @@ export default function App() {
     setView(next)
     setActiveTool(null)
     setToolInitialValues(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    forceScrollTop()
   }, [])
 
   const openTool = useCallback((t, prefill) => {
@@ -82,7 +99,7 @@ export default function App() {
     setActiveTool(t)
     setToolInitialValues(prefill || null)
     setView('tool')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    forceScrollTop()
   }, [])
 
   return (
@@ -90,26 +107,18 @@ export default function App() {
       <PillNav view={view} onNavigate={navigate} onPalette={() => setPalette(true)} onLaunch={() => navigate('tools')} />
 
       <main className="shell">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={view === 'tool' ? `tool-${activeTool?.slug}` : view}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
-          >
-            {view === 'home' && <Home onOpenTool={openTool} onNavigate={navigate} />}
-            {view === 'tools' && <AllTools onOpenTool={openTool} />}
-            {view === 'tool' && activeTool && (
-              <ToolPage
-                tool={activeTool}
-                initialValues={toolInitialValues}
-                onBack={() => navigate('tools')}
-                onOpenTool={openTool}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <div key={view === 'tool' ? `tool-${activeTool?.slug}` : view}>
+          {view === 'home' && <Home onOpenTool={openTool} onNavigate={navigate} />}
+          {view === 'tools' && <AllTools onOpenTool={openTool} />}
+          {view === 'tool' && activeTool && (
+            <ToolPage
+              tool={activeTool}
+              initialValues={toolInitialValues}
+              onBack={() => navigate('tools')}
+              onOpenTool={openTool}
+            />
+          )}
+        </div>
 
         <FuzzyCritterFooter onNavigate={navigate} onOpenTool={openTool} />
       </main>

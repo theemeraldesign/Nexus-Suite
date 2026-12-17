@@ -419,23 +419,35 @@ function TempMailView({ data }) {
 function BooksView({ data }) {
   const list = Array.isArray(data) ? data : (data.books || data.docs || data.results || data.items || [data])
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
       {list.slice(0, 12).map((b, i) => {
         const title = b.title || b.name || 'Untitled'
         const author = Array.isArray(b.author_name) ? b.author_name.join(', ') : (b.author || b.authors?.join?.(', ') || '')
         const year = b.first_publish_year || b.year || b.published || ''
         const cover = b.cover || b.cover_url || b.thumbnail || b.image || (b.cover_i ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg` : '')
         const desc = b.description || b.summary || (Array.isArray(b.subject) ? b.subject.slice(0, 4).join(' · ') : '')
+        const iaId = Array.isArray(b.ia) ? b.ia[0] : b.ia
+        const dlUrl = b.download_url || b.pdf || b.epub || (iaId ? `https://archive.org/download/${iaId}/${iaId}.pdf` : '')
+        const safeName = title.replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.pdf'
         return (
-          <div key={i} style={{ padding: 14, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', gap: 12 }}>
+          <div key={i} style={{ padding: 14, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             {cover && (
               <img src={cover} alt={title} loading="lazy" style={{ width: 68, height: 100, objectFit: 'cover', borderRadius: 8, flex: 'none', background: '#09090b' }} />
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
               <strong style={{ fontSize: 14.5, color: '#fafafa', lineHeight: 1.3 }}>{title}</strong>
               {author && <span style={{ fontSize: 12.5, color: '#D9FF3F' }}>{author}</span>}
               {year && <span className="metric" style={{ fontSize: 11.5, color: '#8f8f99' }}>First published {year}</span>}
-              {desc && <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45, marginTop: 4 }}>{String(desc).slice(0, 140)}</p>}
+              {desc && <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45, marginTop: 2 }}>{String(desc).slice(0, 120)}</p>}
+              {dlUrl && (
+                <button
+                  className="btn btn-primary"
+                  style={{ marginTop: 8, padding: '6px 12px', fontSize: 12, width: 'fit-content' }}
+                  onClick={() => download(proxyUrl(dlUrl, safeName), safeName)}
+                >
+                  <RiDownloadLine /> Download
+                </button>
+              )}
             </div>
           </div>
         )
@@ -468,6 +480,81 @@ function WikiView({ data }) {
   )
 }
 
+
+function TempNumberView({ data }) {
+  const nums = Array.isArray(data) ? data : (data.numbers || data.items || data.data || [])
+  const [active, setActive] = useState(null)
+  const [inbox, setInbox] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  const checkMessages = async (n) => {
+    const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
+    setActive(num)
+    setLoading(true)
+    try {
+      const tool = bySlug('tempnumber/messages') || bySlug('tempnumber')
+      const res = await execute(tool, { number: num, phone: num })
+      setInbox(res.data)
+      toast('Messages refreshed')
+    } catch (err) {
+      toast(err.message || 'Could not load SMS inbox', 'bad')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const messages = Array.isArray(inbox) ? inbox : (inbox?.messages || inbox?.sms || inbox?.inbox || [])
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {active && (
+        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.28)', display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F' }}>Active SMS Inbox</div>
+              <div className="metric" style={{ fontSize: 17, color: '#fafafa' }}>{active}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-primary" onClick={async () => { await copy(active); toast('Number copied') }}>
+                <RiFileCopyLine /> Copy
+              </button>
+              <button className="btn btn-ghost" onClick={() => checkMessages(active)} disabled={loading}>
+                <RiRefreshLine style={loading ? { animation: 'bezel 1s linear infinite' } : {}} /> {loading ? 'Checking…' : 'Refresh SMS'}
+              </button>
+            </div>
+          </div>
+          {messages.length === 0 ? (
+            <p style={{ fontSize: 13, color: '#a1a1aa' }}>No SMS yet for this number. Send a code and tap Refresh SMS.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {messages.map((m, i) => (
+                <div key={i} style={{ padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  <div style={{ fontSize: 12, color: '#8f8f99' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
+                  <div style={{ fontSize: 14, color: '#fafafa', marginTop: 4 }}>{m.text || m.body || m.message || String(m)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+        {nums.map((n, i) => {
+          const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
+          const country = typeof n === 'object' ? (n.country || n.region || '') : ''
+          return (
+            <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left', borderColor: active === num ? 'rgba(217,255,63,0.5)' : undefined }} onClick={() => checkMessages(n)}>
+              <span className="ico"><RiSmartphoneLine /></span>
+              <b className="metric">{num}</b>
+              {country && <span>{country}</span>}
+              <span className="go"><RiMailOpenLine /> Open SMS inbox</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
@@ -484,27 +571,7 @@ export default function ResultView({ tool, data }) {
     return <TempMailView data={payload} />
   }
 
-  if (tool.slug === 'tempnumber') {
-    const nums = Array.isArray(payload) ? payload : (payload.numbers || payload.items || payload.data || [])
-    if (nums.length > 0) {
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-          {nums.map((n, i) => {
-            const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
-            const country = typeof n === 'object' ? (n.country || n.region || '') : ''
-            return (
-              <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left' }} onClick={async () => { await copy(num); toast(`Copied ${num}`) }}>
-                <span className="ico"><RiSmartphoneLine /></span>
-                <b className="metric">{num}</b>
-                {country && <span>{country}</span>}
-                <span className="go"><RiFileCopyLine /> Tap to copy</span>
-              </button>
-            )
-          })}
-        </div>
-      )
-    }
-  }
+  if (tool.slug === 'tempnumber') return <TempNumberView data={payload} />
 
   if (['football', 'cricket', 'sports'].includes(tool.slug)) {
     const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])

@@ -96,7 +96,7 @@ export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div>
-          <span className="status-pill"><i /> ALL TOOLS ONLINE</span>
+          
           <div className="news">
             <input
               value={email}
@@ -128,7 +128,7 @@ export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
 
       <div className="foot-base">
         <span>© {new Date().getFullYear()} Nexus Suite. Every digital tool you need, one fast space.</span>
-        <span className="metric" style={{ fontSize: 10.5 }}>BUILT FOR SPEED · 112 TOOLS</span>
+        
       </div>
     </footer>
   )
