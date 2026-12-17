@@ -1,14 +1,30 @@
+import { useState } from 'react'
 import {
   RiDownloadLine, RiFileCopyLine, RiExternalLinkLine,
-  RiPlayCircleFill, RiVolumeUpLine, RiImageLine, RiFileTextLine
+  RiPlayCircleFill, RiVolumeUpLine, RiFileTextLine,
+  RiRefreshLine, RiMailOpenLine, RiSmartphoneLine, RiTrophyFill
 } from 'react-icons/ri'
-import { download, copy, fileName } from '../services/engine.js'
+import { download, copy, fileName, execute } from '../services/engine.js'
+import { bySlug } from '../data/tools.js'
 import { toast } from '../lib/bus.js'
 
-const isVideoUrl = (u) => typeof u === 'string' && /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(u)
-const isAudioUrl = (u) => typeof u === 'string' && /\.(mp3|wav|m4a|ogg|flac)(\?|$)/i.test(u)
-const isImageUrl = (u) => typeof u === 'string' && /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i.test(u)
 const isHttpUrl = (u) => typeof u === 'string' && /^https?:\/\/\S+$/i.test(u)
+const isPageUrl = (u) => {
+  if (!isHttpUrl(u)) return false
+  return /(tiktok\.com\/|youtube\.com\/watch|youtu\.be\/|instagram\.com\/(p|reel|reels)\/|facebook\.com\/(watch|reel)|x\.com\/.*\/status|twitter\.com\/.*\/status|threads\.net\/|pinterest\.com\/pin\/|snapchat\.com\/spotlight)/i.test(u)
+    && !/\.(mp4|webm|mov|mp3|wav|m4a|jpg|jpeg|png|webp)(\?|$)/i.test(u)
+}
+const isVideoUrl = (u) => typeof u === 'string' && (
+  /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(u) ||
+  /video|download|play|hdplay|wmplay|nowm|stream/i.test(u)
+) && !isPageUrl(u)
+const isAudioUrl = (u) => typeof u === 'string' && /\.(mp3|wav|m4a|ogg|flac)(\?|$)/i.test(u) && !isPageUrl(u)
+const isImageUrl = (u) => typeof u === 'string' && /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i.test(u) && !isPageUrl(u)
+
+const SKIP_URL_KEYS = new Set([
+  'original_url', 'originalurl', 'source_url', 'sourceurl', 'webpage_url', 'webpageurl',
+  'input_url', 'inputurl', 'page_url', 'pageurl', 'permalink', 'canonical', 'share_url'
+])
 
 function labelize(key) {
   return String(key)
@@ -24,36 +40,44 @@ function collectMedia(data) {
   const links = []
   const seen = new Set()
 
-  const push = (url, label) => {
+  const addUnique = (arr, url, label) => {
     if (!isHttpUrl(url) || seen.has(url)) return
     seen.add(url)
-    if (isVideoUrl(url)) videos.push({ url, label })
-    else if (isAudioUrl(url)) audios.push({ url, label })
-    else if (isImageUrl(url)) images.push({ url, label })
-    else links.push({ url, label })
+    arr.push({ url, label })
   }
 
   const walk = (node, key = '') => {
     if (!node) return
+    const kLow = String(key).toLowerCase()
+    if (SKIP_URL_KEYS.has(kLow)) return
+
     if (typeof node === 'string') {
-      if (isHttpUrl(node)) push(node, labelize(key || 'File'))
+      if (!isHttpUrl(node) || isPageUrl(node)) return
+      if (['thumb', 'thumbnail', 'poster', 'cover', 'avatar', 'icon'].includes(kLow)) {
+        addUnique(images, node, labelize(key))
+      } else if (['hdplay', 'play', 'nowm', 'nowatermark', 'video', 'video_url', 'mp4', 'download', 'download_url', 'best', 'stream'].includes(kLow) || isVideoUrl(node)) {
+        addUnique(videos, node, kLow === 'hdplay' ? 'HD No Watermark' : kLow === 'nowm' ? 'No Watermark' : labelize(key || 'Video'))
+      } else if (['music', 'audio', 'audio_url', 'mp3', 'sound'].includes(kLow) || isAudioUrl(node)) {
+        addUnique(audios, node, labelize(key || 'Audio'))
+      } else if (isImageUrl(node)) {
+        addUnique(images, node, labelize(key || 'Image'))
+      } else {
+        addUnique(links, node, labelize(key || 'Link'))
+      }
       return
     }
+
     if (Array.isArray(node)) {
       node.forEach((item, idx) => {
         if (item && typeof item === 'object') {
           const itemLabel = item.quality || item.resolution || item.format || item.label || item.title || item.type || `${labelize(key || 'Option')} ${idx + 1}`
           const targetUrl = item.url || item.download_url || item.link || item.src
-          if (isHttpUrl(targetUrl)) {
-            if (item.type === 'video' || isVideoUrl(targetUrl)) {
-              if (!seen.has(targetUrl)) { seen.add(targetUrl); videos.push({ url: targetUrl, label: itemLabel }) }
-            } else if (item.type === 'audio' || isAudioUrl(targetUrl)) {
-              if (!seen.has(targetUrl)) { seen.add(targetUrl); audios.push({ url: targetUrl, label: itemLabel }) }
-            } else if (item.type === 'image' || isImageUrl(targetUrl)) {
-              if (!seen.has(targetUrl)) { seen.add(targetUrl); images.push({ url: targetUrl, label: itemLabel }) }
-            } else {
-              push(targetUrl, itemLabel)
-            }
+          if (isHttpUrl(targetUrl) && !isPageUrl(targetUrl)) {
+            const t = String(item.type || '').toLowerCase()
+            if (t === 'video' || isVideoUrl(targetUrl)) addUnique(videos, targetUrl, itemLabel)
+            else if (t === 'audio' || isAudioUrl(targetUrl)) addUnique(audios, targetUrl, itemLabel)
+            else if (t === 'image' || isImageUrl(targetUrl)) addUnique(images, targetUrl, itemLabel)
+            else addUnique(links, targetUrl, itemLabel)
           } else {
             walk(item, itemLabel)
           }
@@ -63,13 +87,18 @@ function collectMedia(data) {
       })
       return
     }
+
     if (typeof node === 'object') {
-      Object.entries(node).forEach(([k, v]) => {
-        if (['thumb', 'thumbnail', 'poster', 'cover', 'avatar'].includes(k.toLowerCase()) && isHttpUrl(v)) {
-          push(v, labelize(k))
-        } else {
-          walk(v, k)
+      // Prioritize direct video/download keys first
+      const priority = ['hdplay', 'nowm', 'play', 'video_url', 'download_url', 'url', 'mp4', 'best', 'download']
+      for (const pk of priority) {
+        if (pk in node && typeof node[pk] === 'string' && isHttpUrl(node[pk]) && !isPageUrl(node[pk])) {
+          walk(node[pk], pk)
         }
+      }
+      Object.entries(node).forEach(([k, v]) => {
+        if (priority.includes(k) && typeof v === 'string') return
+        walk(v, k)
       })
     }
   }
@@ -85,25 +114,184 @@ function downloadText(content, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+async function forceDownload(url, name) {
+  try {
+    const res = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' })
+    if (!res.ok) throw new Error('cors')
+    const blob = await res.blob()
+    const obj = URL.createObjectURL(blob)
+    download(obj, name)
+    setTimeout(() => URL.revokeObjectURL(obj), 4000)
+  } catch {
+    download(url, name)
+  }
+}
+
+function formatRichText(text) {
+  const clean = String(text || '').trim()
+  return clean.split(/\n{2,}/).map((para, i) => (
+    <p key={i} style={{ marginBottom: 12, lineHeight: 1.75, fontSize: 14.5, color: '#e4e4e7', whiteSpace: 'pre-wrap' }}>
+      {para}
+    </p>
+  ))
+}
+
+function SportsView({ items }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
+      {items.map((m, i) => {
+        const home = m.home || m.homeTeam || m.team1 || m.teams?.home?.name || ''
+        const away = m.away || m.awayTeam || m.team2 || m.teams?.away?.name || ''
+        const score = m.score || (m.homeScore !== undefined ? `${m.homeScore} - ${m.awayScore}` : (m.goals ? `${m.goals.home ?? 0} - ${m.goals.away ?? 0}` : 'vs'))
+        const league = m.league || m.competition || m.tournament || 'Match'
+        const status = m.status || m.time || m.minute || 'LIVE'
+        return (
+          <div key={i} style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#8f8f99', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RiTrophyFill style={{ color: '#D9FF3F' }} /> {String(league).slice(0, 26)}</span>
+              <span className="tag live" style={{ fontSize: 10 }}>{String(status)}</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, textAlign: 'center' }}>
+              <strong style={{ fontSize: 13.5, color: '#fafafa', textAlign: 'left' }}>{String(home || m.title || m.match || 'Home')}</strong>
+              <span className="metric" style={{ fontSize: 18, fontWeight: 700, color: '#D9FF3F', padding: '4px 10px', borderRadius: 8, background: 'rgba(217,255,63,0.08)' }}>
+                {String(score)}
+              </span>
+              <strong style={{ fontSize: 13.5, color: '#fafafa', textAlign: 'right' }}>{String(away || '')}</strong>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function TempMailView({ data }) {
+  const [inbox, setInbox] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  const address = data.address || data.email || data.mail || ''
+  const token = data.token || data.sid_token || data.id || ''
+
+  const checkInbox = async () => {
+    if (!address) return
+    setLoading(true)
+    try {
+      const tool = bySlug('tempmail/inbox')
+      const res = await execute(tool, { address, token })
+      setInbox(res.data)
+      toast('Inbox refreshed')
+    } catch (err) {
+      toast(err.message || 'Could not fetch inbox', 'bad')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const messages = Array.isArray(inbox) ? inbox : (inbox?.messages || inbox?.emails || inbox?.inbox || [])
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {address && (
+        <div style={{ padding: 18, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.28)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 4 }}>Your Temp Email</div>
+            <div className="metric" style={{ fontSize: 16, color: '#fafafa', wordBreak: 'break-all' }}>{address}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-primary" onClick={async () => { await copy(address); toast('Email copied') }}>
+              <RiFileCopyLine /> Copy
+            </button>
+            <button className="btn btn-ghost" onClick={checkInbox} disabled={loading}>
+              <RiRefreshLine style={loading ? { animation: 'bezel 1s linear infinite' } : {}} /> {loading ? 'Checking…' : 'Check Inbox'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {inbox !== null && (
+        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13, color: '#a1a1aa' }}>
+            <RiMailOpenLine style={{ color: '#D9FF3F' }} /> Inbox ({messages.length})
+          </div>
+          {messages.length === 0 ? (
+            <p style={{ fontSize: 13.5, color: '#8f8f99' }}>No emails yet. Send a message to this address and tap Check Inbox.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {messages.map((msg, i) => (
+                <div key={i} style={{ padding: 14, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  <div style={{ fontWeight: 600, color: '#fafafa', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
+                  <div style={{ fontSize: 12, color: '#8f8f99', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
+                  <div style={{ fontSize: 13.5, color: '#d4d4d8', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
+
+  // Dedicated TempMail view
+  if (tool.slug === 'tempmail' && (payload.address || payload.email || payload.mail)) {
+    return <TempMailView data={payload} />
+  }
+
+  // Dedicated Temp Number view
+  if (tool.slug === 'tempnumber') {
+    const nums = Array.isArray(payload) ? payload : (payload.numbers || payload.items || payload.data || [])
+    if (nums.length > 0) {
+      return (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+          {nums.map((n, i) => {
+            const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
+            const country = typeof n === 'object' ? (n.country || n.region || '') : ''
+            return (
+              <button
+                key={i}
+                className="tool-card"
+                style={{ minHeight: 'auto', textAlign: 'left' }}
+                onClick={async () => { await copy(num); toast(`Copied ${num}`) }}
+              >
+                <span className="ico"><RiSmartphoneLine /></span>
+                <b className="metric">{num}</b>
+                {country && <span>{country}</span>}
+                <span className="go"><RiFileCopyLine /> Tap to copy</span>
+              </button>
+            )
+          })}
+        </div>
+      )
+    }
+  }
+
+  // Dedicated Live Sports view
+  if (['football', 'cricket', 'sports'].includes(tool.slug)) {
+    const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])
+    if (Array.isArray(matches) && matches.length > 0) {
+      return <SportsView items={matches.slice(0, 30)} />
+    }
+  }
+
   const { videos, audios, images, links } = collectMedia(payload)
 
   const title = payload.title || payload.name || payload.song || payload.track || ''
   const author = payload.author || payload.creator || payload.artist || payload.channel || payload.uploader || ''
   const duration = payload.duration || payload.length || ''
   const description = payload.description || payload.caption || payload.summary || ''
-  const mainText = payload.text || payload.translated || payload.lyrics || payload.transcript || payload.answer || (typeof payload.result === 'string' ? payload.result : '')
+  const mainText = payload.response || payload.reply || payload.text || payload.translated || payload.lyrics || payload.transcript || payload.answer || (typeof payload.result === 'string' ? payload.result : '')
 
-  const poster = images.find((i) => /thumb|poster|cover/i.test(i.label))?.url || images[0]?.url
-  const primaryVideo = videos[0]?.url || (tool.kind === 'video' && links[0]?.url)
-  const primaryAudio = audios[0]?.url || (tool.kind === 'audio' && links[0]?.url)
+  const primaryVideo = videos[0]?.url
+  const primaryAudio = audios[0]?.url
 
   const metaEntries = Object.entries(payload).filter(([k, v]) => {
     if (v === null || v === undefined || v === '') return false
     if (typeof v === 'object') return false
     if (isHttpUrl(v)) return false
-    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'translated', 'lyrics', 'transcript', 'answer', 'result', 'ok'].includes(k)) return false
+    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'response', 'reply', 'translated', 'lyrics', 'transcript', 'answer', 'result', 'ok', 'media_type'].includes(k)) return false
     return true
   })
 
@@ -111,7 +299,6 @@ export default function ResultView({ tool, data }) {
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
-      {/* Header metadata */}
       {(title || author || duration || description) && (
         <div style={{ display: 'grid', gap: 8 }}>
           {title && <h3 style={{ fontSize: 20, fontWeight: 700, color: '#f5f5f7', lineHeight: 1.3 }}>{title}</h3>}
@@ -125,22 +312,23 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Video Player */}
+      {/* Video Player (no broken poster, no-referrer so TikTok/IG streams load cleanly) */}
       {primaryVideo && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ borderRadius: 16, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)' }}>
             <video
               controls
               playsInline
-              poster={poster}
+              preload="metadata"
+              referrerPolicy="no-referrer"
               src={primaryVideo}
-              style={{ width: '100%', maxHeight: 460, display: 'block', background: '#000' }}
+              style={{ width: '100%', maxHeight: 480, display: 'block', background: '#000' }}
             />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
               className="btn btn-primary"
-              onClick={() => download(primaryVideo, fileName(primaryVideo, `${tool.slug}.mp4`))}
+              onClick={() => forceDownload(primaryVideo, fileName(primaryVideo, `${tool.slug}.mp4`))}
             >
               <RiDownloadLine /> Download Video
             </button>
@@ -148,16 +336,16 @@ export default function ResultView({ tool, data }) {
               <button
                 key={v.url}
                 className="btn btn-ghost"
-                onClick={() => download(v.url, fileName(v.url, `${tool.slug}-${i + 2}.mp4`))}
+                onClick={() => forceDownload(v.url, fileName(v.url, `${tool.slug}-${i + 2}.mp4`))}
               >
-                <RiPlayCircleFill /> {v.label || `Option ${i + 2}`}
+                <RiPlayCircleFill /> {v.label || `Quality ${i + 2}`}
               </button>
             ))}
             <button
               className="btn btn-quiet"
               onClick={async () => {
                 const ok = await copy(primaryVideo)
-                toast(ok ? 'Video link copied' : 'Copy blocked', ok ? 'ok' : 'bad')
+                toast(ok ? 'Direct video link copied' : 'Copy blocked', ok ? 'ok' : 'bad')
               }}
             >
               <RiFileCopyLine /> Copy Link
@@ -167,18 +355,18 @@ export default function ResultView({ tool, data }) {
       )}
 
       {/* Audio Player */}
-      {(primaryAudio || audios.length > 0) && (
+      {primaryAudio && (
         <div style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#D9FF3F', fontWeight: 600 }}>
             <RiVolumeUpLine /> Audio Ready
           </div>
-          <audio controls src={primaryAudio || audios[0].url} style={{ width: '100%' }} />
+          <audio controls src={primaryAudio} referrerPolicy="no-referrer" style={{ width: '100%' }} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {(audios.length > 0 ? audios : [{ url: primaryAudio, label: 'Download Audio (MP3)' }]).map((a, i) => (
+            {audios.map((a, i) => (
               <button
                 key={a.url}
                 className={i === 0 ? 'btn btn-primary' : 'btn btn-ghost'}
-                onClick={() => download(a.url, fileName(a.url, `${tool.slug}.mp3`))}
+                onClick={() => forceDownload(a.url, fileName(a.url, `${tool.slug}.mp3`))}
               >
                 <RiDownloadLine /> {a.label || 'Download Audio'}
               </button>
@@ -189,59 +377,44 @@ export default function ResultView({ tool, data }) {
 
       {/* Image Gallery */}
       {images.length > 0 && !primaryVideo && (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
-            {images.map((img, i) => (
-              <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
-                <img src={img.url} alt={img.label || `Result ${i + 1}`} style={{ width: '100%', maxHeight: 420, objectFit: 'cover', display: 'block' }} loading="lazy" />
-                <div style={{ display: 'flex', gap: 8, padding: 10, justifyContent: 'space-between' }}>
-                  <button className="btn btn-primary" style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }} onClick={() => download(img.url, fileName(img.url, `${tool.slug}-${i + 1}.jpg`))}>
-                    <RiDownloadLine /> Download
-                  </button>
-                  <a className="btn btn-quiet" style={{ padding: '8px 12px' }} href={img.url} target="_blank" rel="noreferrer" aria-label="Open full image">
-                    <RiExternalLinkLine />
-                  </a>
-                </div>
+        <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
+          {images.map((img, i) => (
+            <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
+              <img src={img.url} alt={img.label || `Result ${i + 1}`} referrerPolicy="no-referrer" style={{ width: '100%', maxHeight: 420, objectFit: 'cover', display: 'block' }} loading="lazy" />
+              <div style={{ display: 'flex', gap: 8, padding: 10, justifyContent: 'space-between' }}>
+                <button className="btn btn-primary" style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }} onClick={() => forceDownload(img.url, fileName(img.url, `${tool.slug}-${i + 1}.jpg`))}>
+                  <RiDownloadLine /> Download
+                </button>
+                <a className="btn btn-quiet" style={{ padding: '8px 12px' }} href={img.url} target="_blank" rel="noreferrer" aria-label="Open full image">
+                  <RiExternalLinkLine />
+                </a>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       )}
 
       {/* Text / AI / Lyrics / Transcript */}
       {mainText && (
-        <div style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'grid', gap: 10, padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#D9FF3F', fontWeight: 600 }}>
-              <RiFileTextLine /> Output
+              <RiFileTextLine /> Response
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                className="btn btn-ghost"
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={async () => {
-                  const ok = await copy(mainText)
-                  toast(ok ? 'Text copied' : 'Copy blocked', ok ? 'ok' : 'bad')
-                }}
-              >
-                <RiFileCopyLine /> Copy Text
+              <button className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }} onClick={async () => { await copy(mainText); toast('Text copied') }}>
+                <RiFileCopyLine /> Copy
               </button>
-              <button
-                className="btn btn-quiet"
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={() => downloadText(mainText, `${tool.slug}.txt`)}
-              >
+              <button className="btn btn-quiet" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => downloadText(mainText, `${tool.slug}.txt`)}>
                 <RiDownloadLine /> Save .txt
               </button>
             </div>
           </div>
-          <div style={{ whiteSpace: 'pre-wrap', fontSize: 14.5, lineHeight: 1.7, color: '#e4e4e7' }}>
-            {mainText}
-          </div>
+          <div>{formatRichText(mainText)}</div>
         </div>
       )}
 
-      {/* Clean key-value details grid */}
+      {/* Key-value details */}
       {metaEntries.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
           {metaEntries.map(([k, v]) => (
@@ -253,65 +426,35 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Clean list/cards for array results (e.g. search results, sports scores, items) */}
+      {/* Generic array cards */}
       {arrayItems && !primaryVideo && !images.length && (
-        <div style={{ display: 'grid', gap: 10 }}>
-          <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8f8f99' }}>
-            {labelize(arrayItems[0])} ({arrayItems[1].length})
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-            {arrayItems[1].slice(0, 24).map((item, idx) => {
-              const itemUrl = item.url || item.link || item.download_url
-              const itemTitle = item.title || item.name || item.label || item.match || `Item ${idx + 1}`
-              const itemSub = item.description || item.snippet || item.score || item.status || item.author || item.date || ''
-              const itemThumb = item.thumbnail || item.image || item.cover
-              return (
-                <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {isHttpUrl(itemThumb) && (
-                    <img src={itemThumb} alt={itemTitle} style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10 }} loading="lazy" />
-                  )}
-                  <strong style={{ fontSize: 14, color: '#f5f5f7', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
-                  {itemSub && <span style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(itemSub).slice(0, 160)}</span>}
-                  {isHttpUrl(itemUrl) && (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 6 }}>
-                      <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }} href={itemUrl} target="_blank" rel="noreferrer">
-                        <RiExternalLinkLine /> Open
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+          {arrayItems[1].slice(0, 24).map((item, idx) => {
+            const itemUrl = item.url || item.link || item.download_url
+            const itemTitle = item.title || item.name || item.label || item.match || `Item ${idx + 1}`
+            const itemSub = item.description || item.snippet || item.score || item.status || item.author || item.date || ''
+            return (
+              <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <strong style={{ fontSize: 14, color: '#f5f5f7', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
+                {itemSub && <span style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(itemSub).slice(0, 160)}</span>}
+                {isHttpUrl(itemUrl) && !isPageUrl(itemUrl) && (
+                  <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={itemUrl} target="_blank" rel="noreferrer">
+                    <RiExternalLinkLine /> Open
+                  </a>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
-      {/* Extra downloadable links */}
-      {links.length > 0 && (
+      {links.length > 0 && !primaryVideo && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {links.map((l, i) => (
             <a key={l.url} className="btn btn-quiet" href={l.url} target="_blank" rel="noreferrer">
               <RiExternalLinkLine /> {l.label || `Open Link ${i + 1}`}
             </a>
           ))}
-        </div>
-      )}
-
-      {/* Fallback when only copyable info exists */}
-      {!primaryVideo && !primaryAudio && !images.length && !mainText && !metaEntries.length && !arrayItems && !links.length && (
-        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 13.5, color: '#d4d4d8' }}>
-          Completed successfully. Copy the result below if you need it for another tool.
-          <div style={{ marginTop: 12 }}>
-            <button
-              className="btn btn-ghost"
-              onClick={async () => {
-                const ok = await copy(payload)
-                toast(ok ? 'Copied to clipboard' : 'Copy blocked', ok ? 'ok' : 'bad')
-              }}
-            >
-              <RiFileCopyLine /> Copy Output
-            </button>
-          </div>
         </div>
       )}
     </div>

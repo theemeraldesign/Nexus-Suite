@@ -1,15 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import { RiGithubFill, RiTwitterXFill, RiTelegramFill, RiWhatsappFill, RiArrowRightLine } from 'react-icons/ri'
+import { bySlug } from '../data/tools.js'
 import { toast } from '../lib/bus.js'
 
 const COLUMNS = [
-  { title: 'Create', links: ['Image studio', 'Text to speech', 'Quote maker', 'Voice clone'] },
-  { title: 'Fetch', links: ['Video downloader', 'Audio extractor', 'Transcripts', 'Screenshots'] },
-  { title: 'Know', links: ['Lyrics', 'Dictionary', 'Live sports', 'Ban check'] },
-  { title: 'Build', links: ['Scraper', 'DNS and WHOIS', 'QR generator', 'Temp mail'] }
+  {
+    title: 'Create',
+    links: [
+      { label: 'Image studio', slug: 'aiimage' },
+      { label: 'Text to speech', slug: 'tts' },
+      { label: 'Quote maker', slug: 'maker' },
+      { label: 'Voice clone', slug: 'clone' }
+    ]
+  },
+  {
+    title: 'Fetch',
+    links: [
+      { label: 'Video downloader', slug: 'youtube' },
+      { label: 'TikTok saver', slug: 'tiktok' },
+      { label: 'Transcripts', slug: 'yttranscript' },
+      { label: 'Screenshots', slug: 'screenshot' }
+    ]
+  },
+  {
+    title: 'Know',
+    links: [
+      { label: 'Lyrics', slug: 'lyrics' },
+      { label: 'Dictionary', slug: 'dictionary' },
+      { label: 'Live sports', slug: 'sports' },
+      { label: 'Ban check', slug: 'bancheck' }
+    ]
+  },
+  {
+    title: 'Build',
+    links: [
+      { label: 'Scraper', slug: 'silentscraper' },
+      { label: 'DNS & WHOIS', slug: 'dns' },
+      { label: 'QR generator', slug: 'qr' },
+      { label: 'Temp mail', slug: 'tempmail' }
+    ]
+  }
 ]
 
-export default function FuzzyCritterFooter({ onNavigate }) {
+export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
   const [pupil, setPupil] = useState({ x: 0, y: 0 })
   const [blink, setBlink] = useState(false)
   const [email, setEmail] = useState('')
@@ -35,6 +68,12 @@ export default function FuzzyCritterFooter({ onNavigate }) {
     }
   }, [])
 
+  const openLink = (slug) => {
+    const found = bySlug(slug)
+    if (found && onOpenTool) onOpenTool(found)
+    else onNavigate('tools')
+  }
+
   return (
     <footer className="nx-footer">
       <div className="critter" ref={face} aria-hidden="true">
@@ -49,7 +88,7 @@ export default function FuzzyCritterFooter({ onNavigate }) {
           <div className="foot-col" key={col.title}>
             <h4>{col.title}</h4>
             {col.links.map((l) => (
-              <button key={l} onClick={() => onNavigate('tools')}>{l}</button>
+              <button key={l.slug} onClick={() => openLink(l.slug)}>{l.label}</button>
             ))}
           </div>
         ))}

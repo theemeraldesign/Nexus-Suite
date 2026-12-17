@@ -529,3 +529,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Fixed Liquid Glass Header (v4) */
+.nx-nav {
+  position: fixed !important;
+  top: 12px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(1080px, calc(100% - 24px)) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 60 !important;
+}
+.nav-inner {
+  background: rgba(14, 14, 20, 0.42) !important;
+  backdrop-filter: blur(26px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+.shell {
+  padding-top: 86px !important;
+}

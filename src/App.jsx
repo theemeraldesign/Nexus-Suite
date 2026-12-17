@@ -111,7 +111,7 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
 
-        <FuzzyCritterFooter onNavigate={navigate} />
+        <FuzzyCritterFooter onNavigate={navigate} onOpenTool={openTool} />
       </main>
 
       <AnimatePresence>
