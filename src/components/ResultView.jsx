@@ -2,11 +2,17 @@ import { useState } from 'react'
 import {
   RiDownloadLine, RiFileCopyLine, RiExternalLinkLine,
   RiPlayCircleFill, RiVolumeUpLine, RiFileTextLine,
-  RiRefreshLine, RiMailOpenLine, RiSmartphoneLine, RiTrophyFill
+  RiRefreshLine, RiMailOpenLine, RiSmartphoneLine, RiTrophyFill, RiBookOpenLine
 } from 'react-icons/ri'
 import { download, copy, fileName, execute } from '../services/engine.js'
 import { bySlug } from '../data/tools.js'
 import { toast } from '../lib/bus.js'
+
+const NON_MEDIA_SLUGS = new Set([
+  'silentscraper', 'dictionary', 'translate', 'tr2', 'fancytext',
+  'shorten', 'dns', 'whois', 'lyrics', 'yttranscript', 'news',
+  'headlines', 'encyclopedia', 'wiki', 'ai', 'chatgpt', 'gemini'
+])
 
 const isHttpUrl = (u) => typeof u === 'string' && /^https?:\/\/\S+$/i.test(u)
 const isPageUrl = (u) => {
@@ -16,7 +22,7 @@ const isPageUrl = (u) => {
 }
 const isVideoUrl = (u) => typeof u === 'string' && (
   /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(u) ||
-  /video|download|play|hdplay|wmplay|nowm|stream/i.test(u)
+  /video\.twimg\.com|tiktokcdn|snssdk\.com|fbcdn\.net.*\.mp4|cdninstagram\.com.*\.mp4/i.test(u)
 ) && !isPageUrl(u)
 const isAudioUrl = (u) => typeof u === 'string' && /\.(mp3|wav|m4a|ogg|flac)(\?|$)/i.test(u) && !isPageUrl(u)
 const isImageUrl = (u) => typeof u === 'string' && /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i.test(u) && !isPageUrl(u)
@@ -33,16 +39,21 @@ function labelize(key) {
     .replace(/^./, (c) => c.toUpperCase())
 }
 
-function collectMedia(data) {
+function collectMedia(data, slug) {
   const videos = []
   const audios = []
   const images = []
   const links = []
-  const seen = new Set()
+  const seenUrl = new Set()
+  const seenLabel = new Set()
+  const allowVideo = !NON_MEDIA_SLUGS.has(slug)
 
-  const addUnique = (arr, url, label) => {
-    if (!isHttpUrl(url) || seen.has(url)) return
-    seen.add(url)
+  const addUnique = (arr, url, label, dedupeLabel = false) => {
+    if (!isHttpUrl(url) || seenUrl.has(url)) return
+    const lKey = String(label || '').toLowerCase().trim()
+    if (dedupeLabel && lKey && seenLabel.has(lKey)) return
+    seenUrl.add(url)
+    if (lKey) seenLabel.add(lKey)
     arr.push({ url, label })
   }
 
@@ -55,8 +66,8 @@ function collectMedia(data) {
       if (!isHttpUrl(node) || isPageUrl(node)) return
       if (['thumb', 'thumbnail', 'poster', 'cover', 'avatar', 'icon'].includes(kLow)) {
         addUnique(images, node, labelize(key))
-      } else if (['hdplay', 'play', 'nowm', 'nowatermark', 'video', 'video_url', 'mp4', 'download', 'download_url', 'best', 'stream'].includes(kLow) || isVideoUrl(node)) {
-        addUnique(videos, node, kLow === 'hdplay' ? 'HD No Watermark' : kLow === 'nowm' ? 'No Watermark' : labelize(key || 'Video'))
+      } else if (allowVideo && (['hdplay', 'play', 'nowm', 'nowatermark', 'video', 'video_url', 'mp4'].includes(kLow) || isVideoUrl(node))) {
+        addUnique(videos, node, kLow === 'hdplay' ? 'HD No Watermark' : kLow === 'nowm' ? 'No Watermark' : labelize(key || 'Video'), true)
       } else if (['music', 'audio', 'audio_url', 'mp3', 'sound'].includes(kLow) || isAudioUrl(node)) {
         addUnique(audios, node, labelize(key || 'Audio'))
       } else if (isImageUrl(node)) {
@@ -74,7 +85,7 @@ function collectMedia(data) {
           const targetUrl = item.url || item.download_url || item.link || item.src
           if (isHttpUrl(targetUrl) && !isPageUrl(targetUrl)) {
             const t = String(item.type || '').toLowerCase()
-            if (t === 'video' || isVideoUrl(targetUrl)) addUnique(videos, targetUrl, itemLabel)
+            if (allowVideo && (t === 'video' || isVideoUrl(targetUrl))) addUnique(videos, targetUrl, itemLabel, true)
             else if (t === 'audio' || isAudioUrl(targetUrl)) addUnique(audios, targetUrl, itemLabel)
             else if (t === 'image' || isImageUrl(targetUrl)) addUnique(images, targetUrl, itemLabel)
             else addUnique(links, targetUrl, itemLabel)
@@ -89,8 +100,7 @@ function collectMedia(data) {
     }
 
     if (typeof node === 'object') {
-      // Prioritize direct video/download keys first
-      const priority = ['hdplay', 'nowm', 'play', 'video_url', 'download_url', 'url', 'mp4', 'best', 'download']
+      const priority = ['hdplay', 'nowm', 'play', 'video_url', 'mp4', 'download_url', 'url']
       for (const pk of priority) {
         if (pk in node && typeof node[pk] === 'string' && isHttpUrl(node[pk]) && !isPageUrl(node[pk])) {
           walk(node[pk], pk)
@@ -134,6 +144,76 @@ function formatRichText(text) {
       {para}
     </p>
   ))
+}
+
+function DictionaryView({ data }) {
+  const entries = Array.isArray(data) ? data : (data.entries || data.results || data.meanings || [data])
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {entries.map((entry, idx) => {
+        const word = entry.word || data.word || ''
+        const phonetic = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || ''
+        const audio = entry.phonetics?.find(p => p.audio)?.audio || ''
+        const meanings = entry.meanings || (entry.definitions ? [entry] : [])
+        return (
+          <div key={idx} style={{ padding: 18, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h3 style={{ fontSize: 22, fontWeight: 700, color: '#fafafa', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <RiBookOpenLine style={{ color: '#D9FF3F' }} /> {word}
+                </h3>
+                {phonetic && <div className="metric" style={{ fontSize: 13, color: '#a1a1aa', marginTop: 2 }}>{phonetic}</div>}
+              </div>
+              {audio && <audio controls src={audio} style={{ height: 36, maxWidth: 240 }} />}
+            </div>
+            {meanings.map((m, mi) => (
+              <div key={mi} style={{ display: 'grid', gap: 6, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <span className="tag" style={{ width: 'fit-content', color: '#38bdf8' }}>{m.partOfSpeech || 'Definition'}</span>
+                <ol style={{ paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14, color: '#e4e4e7', lineHeight: 1.6 }}>
+                  {(m.definitions || []).slice(0, 4).map((d, di) => (
+                    <li key={di}>
+                      <div>{d.definition || d.meaning || String(d)}</div>
+                      {d.example && <div style={{ fontSize: 12.5, color: '#8f8f99', fontStyle: 'italic', marginTop: 2 }}>"{d.example}"</div>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function FancyTextView({ data }) {
+  const raw = data.styles || data.variants || data.results || data.fonts || data.data || []
+  const items = Array.isArray(raw)
+    ? raw.map(r => (typeof r === 'string' ? { name: 'Style', text: r } : { name: r.name || r.style || 'Style', text: r.text || r.value || r.result || '' }))
+    : Object.entries(raw).filter(([, v]) => typeof v === 'string').map(([k, v]) => ({ name: labelize(k), text: v }))
+  if (items.length === 0 && (data.result || data.output)) {
+    return (
+      <div style={{ padding: 18, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontSize: 17, color: '#fafafa' }}>{String(data.result || data.output)}</span>
+        <button className="btn btn-primary" onClick={async () => { await copy(String(data.result || data.output)); toast('Copied!') }}><RiFileCopyLine /> Copy</button>
+      </div>
+    )
+  }
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {items.filter(i => i.text).map((item, i) => (
+        <div key={i} style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8f8f99', marginBottom: 3 }}>{item.name}</div>
+            <div style={{ fontSize: 15.5, color: '#fafafa', wordBreak: 'break-word' }}>{item.text}</div>
+          </div>
+          <button className="btn btn-ghost" style={{ padding: '7px 11px', fontSize: 12, flex: 'none' }} onClick={async () => { await copy(item.text); toast('Copied!') }}>
+            <RiFileCopyLine /> Copy
+          </button>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function SportsView({ items }) {
@@ -235,12 +315,12 @@ function TempMailView({ data }) {
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
-  // Dedicated TempMail view
+  if (tool.slug === 'dictionary') return <DictionaryView data={payload} />
+  if (tool.slug === 'fancytext') return <FancyTextView data={payload} />
   if (tool.slug === 'tempmail' && (payload.address || payload.email || payload.mail)) {
     return <TempMailView data={payload} />
   }
 
-  // Dedicated Temp Number view
   if (tool.slug === 'tempnumber') {
     const nums = Array.isArray(payload) ? payload : (payload.numbers || payload.items || payload.data || [])
     if (nums.length > 0) {
@@ -268,7 +348,6 @@ export default function ResultView({ tool, data }) {
     }
   }
 
-  // Dedicated Live Sports view
   if (['football', 'cricket', 'sports'].includes(tool.slug)) {
     const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])
     if (Array.isArray(matches) && matches.length > 0) {
@@ -276,13 +355,19 @@ export default function ResultView({ tool, data }) {
     }
   }
 
-  const { videos, audios, images, links } = collectMedia(payload)
+  const { videos, audios, images, links } = collectMedia(payload, tool.slug)
 
   const title = payload.title || payload.name || payload.song || payload.track || ''
   const author = payload.author || payload.creator || payload.artist || payload.channel || payload.uploader || ''
   const duration = payload.duration || payload.length || ''
   const description = payload.description || payload.caption || payload.summary || ''
-  const mainText = payload.response || payload.reply || payload.text || payload.translated || payload.lyrics || payload.transcript || payload.answer || (typeof payload.result === 'string' ? payload.result : '')
+
+  // Prioritize output fields over echoed input `text`
+  const mainText = payload.translation || payload.translatedText || payload.translated
+    || payload.response || payload.reply || payload.answer
+    || payload.lyrics || payload.transcript || payload.markdown || payload.content
+    || (typeof payload.result === 'string' ? payload.result : '')
+    || payload.output || (tool.slug !== 'tr2' ? payload.text : '') || ''
 
   const primaryVideo = videos[0]?.url
   const primaryAudio = audios[0]?.url
@@ -291,7 +376,7 @@ export default function ResultView({ tool, data }) {
     if (v === null || v === undefined || v === '') return false
     if (typeof v === 'object') return false
     if (isHttpUrl(v)) return false
-    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'response', 'reply', 'translated', 'lyrics', 'transcript', 'answer', 'result', 'ok', 'media_type'].includes(k)) return false
+    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'response', 'reply', 'translated', 'translation', 'translatedText', 'lyrics', 'transcript', 'answer', 'result', 'output', 'markdown', 'content', 'ok', 'media_type'].includes(k)) return false
     return true
   })
 
@@ -312,7 +397,6 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Video Player (no broken poster, no-referrer so TikTok/IG streams load cleanly) */}
       {primaryVideo && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ borderRadius: 16, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)' }}>
@@ -354,7 +438,6 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Audio Player */}
       {primaryAudio && (
         <div style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#D9FF3F', fontWeight: 600 }}>
@@ -375,7 +458,6 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Image Gallery */}
       {images.length > 0 && !primaryVideo && (
         <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
           {images.map((img, i) => (
@@ -394,7 +476,6 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Text / AI / Lyrics / Transcript */}
       {mainText && (
         <div style={{ display: 'grid', gap: 10, padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
@@ -414,7 +495,6 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Key-value details */}
       {metaEntries.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
           {metaEntries.map(([k, v]) => (
@@ -426,17 +506,16 @@ export default function ResultView({ tool, data }) {
         </div>
       )}
 
-      {/* Generic array cards */}
       {arrayItems && !primaryVideo && !images.length && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
           {arrayItems[1].slice(0, 24).map((item, idx) => {
             const itemUrl = item.url || item.link || item.download_url
-            const itemTitle = item.title || item.name || item.label || item.match || `Item ${idx + 1}`
-            const itemSub = item.description || item.snippet || item.score || item.status || item.author || item.date || ''
+            const itemTitle = item.title || item.name || item.label || item.word || item.match || `Item ${idx + 1}`
+            const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date || ''
             return (
               <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <strong style={{ fontSize: 14, color: '#f5f5f7', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
-                {itemSub && <span style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(itemSub).slice(0, 160)}</span>}
+                {itemSub && <span style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(itemSub).slice(0, 200)}</span>}
                 {isHttpUrl(itemUrl) && !isPageUrl(itemUrl) && (
                   <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={itemUrl} target="_blank" rel="noreferrer">
                     <RiExternalLinkLine /> Open

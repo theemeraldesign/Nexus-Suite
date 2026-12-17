@@ -21,7 +21,7 @@ const FLAKY = new Set([
 
 const FRIENDLY = {
   missing_api_key: 'Add your key to unlock live results.',
-  rate_limited: 'Rate limit reached — try again in a moment.',
+  rate_limited: 'Rate limit reached, try again in a moment.',
   not_found: 'Nothing found for that input.',
   invalid_url: "That link doesn't look right.",
   timeout: 'The source took too long. Try again.'

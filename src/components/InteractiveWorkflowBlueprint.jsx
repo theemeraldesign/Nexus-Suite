@@ -5,7 +5,7 @@ import { RiSparkling2Fill } from 'react-icons/ri'
 import { TbWand } from 'react-icons/tb'
 
 const NODES = [
-  { icon: FiUploadCloud, title: 'Drop a link or prompt', copy: 'Paste anything — URL, text, image or number.' },
+  { icon: FiUploadCloud, title: 'Drop a link or prompt', copy: 'Paste anything, URL, text, image or number.' },
   { icon: RiSparkling2Fill, title: 'Smart processing', copy: 'The right engine is picked for the input.' },
   { icon: TbWand, title: 'Auto-enhance & format', copy: 'Clean output in the container you need.' },
   { icon: FiCheckCircle, title: 'Download or share', copy: 'One tap and it is saved to your device.' }

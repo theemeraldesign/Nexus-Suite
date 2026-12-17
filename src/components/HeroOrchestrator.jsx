@@ -30,7 +30,7 @@ export default function HeroOrchestrator({ onLaunch, onOpenTool }) {
             <span className="volt">One fast space.</span>
           </h1>
           <p className="lede">
-            Downloaders, AI creation, converters, live sports and search — one obsidian studio,
+            Downloaders, AI creation, converters, live sports and search, one obsidian studio,
             zero installs, no accounts to juggle.
           </p>
           <div className="hero-cta">

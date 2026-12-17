@@ -31,7 +31,7 @@ export default function Pricing({ onNavigate }) {
 
       <div className="range-row">
         <label htmlFor="runs" className="metric" style={{ display: 'block', marginBottom: 8 }}>
-          RUNS PER MONTH — <span style={{ color: '#D9FF3F' }}>{runs}</span>
+          RUNS PER MONTH, <span style={{ color: '#D9FF3F' }}>{runs}</span>
         </label>
         <input id="runs" type="range" min={10} max={1000} step={10} value={runs} onChange={(e) => setRuns(Number(e.target.value))} />
         <p style={{ fontSize: 12, marginTop: 8 }}>

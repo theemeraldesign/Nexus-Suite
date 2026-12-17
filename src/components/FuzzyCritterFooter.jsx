@@ -110,7 +110,7 @@ export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
               className="btn btn-primary"
               onClick={() => {
                 if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'bad')
-                toast('Subscribed — check your inbox')
+                toast('Subscribed, check your inbox')
                 setEmail('')
               }}
             >

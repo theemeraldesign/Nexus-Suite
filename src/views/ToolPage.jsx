@@ -20,7 +20,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
     setState('idle')
     setResult(null)
     setError('')
-    document.title = `${tool.name} — Nexus Suite`
+    document.title = `${tool.name}, Nexus Suite`
     return () => {
       document.title = 'Nexus Suite'
     }
