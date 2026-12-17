@@ -21,6 +21,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
     setResult(null)
     setError('')
     document.title = `${tool.name}, Nexus Suite`
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     return () => {
       document.title = 'Nexus Suite'
     }

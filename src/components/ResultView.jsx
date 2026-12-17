@@ -157,13 +157,27 @@ function downloadText(content, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+function inlineMd(str) {
+  const parts = String(str).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+  return parts.map((p, i) => {
+    if (p.startsWith('**') && p.endsWith('**')) return <strong key={i} style={{ color: '#fafafa', fontWeight: 600 }}>{p.slice(2, -2)}</strong>
+    if (p.startsWith('`') && p.endsWith('`')) return <code key={i} className="metric" style={{ padding: '2px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.08)', fontSize: '0.9em', color: '#D9FF3F' }}>{p.slice(1, -1)}</code>
+    return p.replace(/\*([^*]+)\*/g, '$1')
+  })
+}
+
 function formatRichText(text) {
-  const clean = String(text || '').trim()
-  return clean.split(/\n{2,}/).map((para, i) => (
-    <p key={i} style={{ marginBottom: 12, lineHeight: 1.75, fontSize: 14.5, color: '#e4e4e7', whiteSpace: 'pre-wrap' }}>
-      {para}
-    </p>
-  ))
+  const lines = String(text || '').trim().split('\n')
+  return lines.map((line, i) => {
+    const t = line.trim()
+    if (!t) return <div key={i} style={{ height: 8 }} />
+    if (t.startsWith('### ')) return <h4 key={i} style={{ fontSize: 15.5, fontWeight: 700, color: '#D9FF3F', marginTop: 12, marginBottom: 4 }}>{inlineMd(t.slice(4))}</h4>
+    if (t.startsWith('## ')) return <h3 key={i} style={{ fontSize: 17.5, fontWeight: 700, color: '#fafafa', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(3))}</h3>
+    if (t.startsWith('# ')) return <h2 key={i} style={{ fontSize: 20, fontWeight: 700, color: '#fafafa', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(2))}</h2>
+    if (/^[-*]\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: '#e4e4e7' }}><span style={{ color: '#D9FF3F' }}>•</span><span>{inlineMd(t.replace(/^[-*]\s+/, ''))}</span></div>
+    if (/^\d+\.\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: '#e4e4e7' }}><span style={{ color: '#38bdf8', fontWeight: 600 }}>{t.match(/^\d+\./)[0]}</span><span>{inlineMd(t.replace(/^\d+\.\s+/, ''))}</span></div>
+    return <p key={i} style={{ marginBottom: 6, lineHeight: 1.72, fontSize: 14.5, color: '#e4e4e7' }}>{inlineMd(t)}</p>
+  })
 }
 
 function ShortenView({ data }) {
@@ -401,6 +415,59 @@ function TempMailView({ data }) {
   )
 }
 
+
+function BooksView({ data }) {
+  const list = Array.isArray(data) ? data : (data.books || data.docs || data.results || data.items || [data])
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+      {list.slice(0, 12).map((b, i) => {
+        const title = b.title || b.name || 'Untitled'
+        const author = Array.isArray(b.author_name) ? b.author_name.join(', ') : (b.author || b.authors?.join?.(', ') || '')
+        const year = b.first_publish_year || b.year || b.published || ''
+        const cover = b.cover || b.cover_url || b.thumbnail || b.image || (b.cover_i ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg` : '')
+        const desc = b.description || b.summary || (Array.isArray(b.subject) ? b.subject.slice(0, 4).join(' · ') : '')
+        return (
+          <div key={i} style={{ padding: 14, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', gap: 12 }}>
+            {cover && (
+              <img src={cover} alt={title} loading="lazy" style={{ width: 68, height: 100, objectFit: 'cover', borderRadius: 8, flex: 'none', background: '#09090b' }} />
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+              <strong style={{ fontSize: 14.5, color: '#fafafa', lineHeight: 1.3 }}>{title}</strong>
+              {author && <span style={{ fontSize: 12.5, color: '#D9FF3F' }}>{author}</span>}
+              {year && <span className="metric" style={{ fontSize: 11.5, color: '#8f8f99' }}>First published {year}</span>}
+              {desc && <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45, marginTop: 4 }}>{String(desc).slice(0, 140)}</p>}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function WikiView({ data }) {
+  const title = data.title || data.name || data.query || 'Summary'
+  const summary = data.extract || data.summary || data.description || data.text || data.content || ''
+  const thumb = data.thumbnail?.source || data.thumbnail || data.image || ''
+  const url = data.content_urls?.desktop?.page || data.url || data.link || ''
+  return (
+    <div style={{ padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 14 }}>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {thumb && <img src={thumb} alt={title} style={{ width: 110, maxHeight: 140, objectFit: 'cover', borderRadius: 12, background: '#09090b' }} />}
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <h3 style={{ fontSize: 22, fontWeight: 700, color: '#fafafa', marginBottom: 6 }}>{title}</h3>
+          {data.description && data.extract && <div style={{ fontSize: 13, color: '#38bdf8', marginBottom: 8 }}>{data.description}</div>}
+          <div style={{ fontSize: 14.5, color: '#e4e4e7', lineHeight: 1.7 }}>{formatRichText(summary)}</div>
+        </div>
+      </div>
+      {url && (
+        <a className="btn btn-ghost" style={{ width: 'fit-content' }} href={url} target="_blank" rel="noreferrer">
+          <RiExternalLinkLine /> Read full article
+        </a>
+      )}
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
@@ -410,6 +477,8 @@ export default function ResultView({ tool, data }) {
     if (cv) return cv
   }
   if (tool.slug === 'dictionary') return <DictionaryView data={payload} />
+  if (tool.slug === 'books') return <BooksView data={payload} />
+  if (['wikipedia', 'wiki', 'encyclopedia'].includes(tool.slug)) return <WikiView data={payload} />
   if (tool.slug === 'fancytext') return <FancyTextView data={payload} />
   if (tool.slug === 'tempmail' && (payload.address || payload.email || payload.mail)) {
     return <TempMailView data={payload} />
@@ -601,8 +670,8 @@ export default function ResultView({ tool, data }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
           {arrayItems[1].slice(0, 24).map((item, idx) => {
             const itemUrl = item.url || item.link || item.download_url
-            const itemTitle = item.title || item.name || item.label || item.word || item.match || `Item ${idx + 1}`
-            const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date || ''
+            const itemTitle = item.title || item.name || item.label || item.word || item.match || item.endpoint || item.slug || item.key || Object.values(item).find(v => typeof v === 'string') || `Entry ${idx + 1}`
+            const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date || Object.entries(item).filter(([k, v]) => typeof v === 'number' || (typeof v === 'string' && v !== itemTitle && !/^https?:/.test(v))).slice(0, 3).map(([k, v]) => `${labelize(k)}: ${v}`).join(' · ')
             return (
               <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <strong style={{ fontSize: 14, color: '#f5f5f7', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
