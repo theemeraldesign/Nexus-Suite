@@ -13,9 +13,9 @@ import SpecularButton from '../components/SpecularButton.jsx'
 import { RiFlashlightFill, RiSmartphoneFill, RiApps2Fill, RiArrowRightLine } from 'react-icons/ri'
 
 const PILLARS = [
-  { icon: RiFlashlightFill, title: 'Fast & lightweight', copy: 'Every tool is a single screen with no dead clicks and no setup wizard.' },
+  { icon: RiFlashlightFill, title: 'Fast & lightweight', copy: 'Every tool has its own full page with zero clutter and no setup wizard.' },
   { icon: RiSmartphoneFill, title: 'Built for mobile', copy: 'Swipeable categories, thumb-reach controls, safe down to 360 pixels.' },
-  { icon: RiApps2Fill, title: 'All-in-one workspace', copy: 'One hundred and sixteen tools, one memory, zero context switching.' }
+  { icon: RiApps2Fill, title: 'All-in-one workspace', copy: 'One hundred and twelve tools, one fast studio, zero context switching.' }
 ]
 
 export default function Home({ onOpenTool, onNavigate }) {
@@ -27,7 +27,7 @@ export default function Home({ onOpenTool, onNavigate }) {
 
   return (
     <>
-      <HeroOrchestrator onLaunch={(target) => (target === 'tools' ? onNavigate('tools') : onNavigate('tools'))} />
+      <HeroOrchestrator onLaunch={(target) => onNavigate(target)} onOpenTool={onOpenTool} />
 
       <section className="section" id="tools">
         <div className="sec-head">
@@ -70,25 +70,13 @@ export default function Home({ onOpenTool, onNavigate }) {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" style={{ paddingBottom: 30 }}>
         <span className="kicker">Real people</span>
         <h2 className="disp">Used in four time zones</h2>
         <div className="globe-stage">
           <TestimonialGlobe active={review} onSelect={setReview} />
           <FeaturedTestimonial index={review} />
         </div>
-      </section>
-
-      <section className="section" style={{ paddingBottom: 30 }}>
-        <PixelCard>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h2 className="disp" style={{ fontSize: 26 }}>Start with the free tier.</h2>
-              <p style={{ fontSize: 13.5, marginTop: 6 }}>Every tool unlocked. Upgrade only when volume does.</p>
-            </div>
-            <SpecularButton onClick={() => onNavigate('pricing')}>See plans <RiArrowRightLine /></SpecularButton>
-          </div>
-        </PixelCard>
       </section>
     </>
   )

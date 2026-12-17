@@ -8,8 +8,7 @@ const LINKS = [
   { id: 'home', label: 'Home' },
   { id: 'tools', label: 'Tools' },
   { id: 'workflows', label: 'Workflows' },
-  { id: 'showcase', label: 'Showcase' },
-  { id: 'pricing', label: 'Pricing' }
+  { id: 'showcase', label: 'Showcase' }
 ]
 
 export default function PillNav({ view, onNavigate, onPalette, onLaunch }) {
@@ -25,7 +24,7 @@ export default function PillNav({ view, onNavigate, onPalette, onLaunch }) {
         <button className="nx-mark" onClick={() => go('home')} aria-label="Nexus Suite home">
           <span><RiSparkling2Fill /></span>
         </button>
-        <span className="nx-wordmark">Nexus Suite</span>
+        <span className="nx-wordmark" onClick={() => go('home')} style={{ cursor: 'pointer' }}>Nexus Suite</span>
 
         <div className="pill-desktop">
           {LINKS.map((l) => (

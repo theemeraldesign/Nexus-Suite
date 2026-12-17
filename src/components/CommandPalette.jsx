@@ -7,7 +7,6 @@ import { Icon } from '../lib/icons.jsx'
 const VIEWS = [
   { id: 'home', label: 'Go home', icon: 'RiHome5Fill', kind: 'view' },
   { id: 'tools', label: 'Browse all tools', icon: 'RiGridFill', kind: 'view' },
-  { id: 'pricing', label: 'See pricing', icon: 'RiMoneyDollarCircleFill', kind: 'view' },
   { id: 'workflows', label: 'How it works', icon: 'RiFlowChart', kind: 'view' }
 ]
 

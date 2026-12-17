@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import PillNav from './components/PillNav.jsx'
-import ToolRunner from './components/ToolRunner.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import FuzzyCritterFooter from './components/FuzzyCritterFooter.jsx'
 import Home from './views/Home.jsx'
 import AllTools from './views/AllTools.jsx'
-import Pricing from './views/Pricing.jsx'
+import ToolPage from './views/ToolPage.jsx'
+import { bySlug } from './data/tools.js'
 import { onToast } from './lib/bus.js'
 import { RiCheckLine, RiErrorWarningLine } from 'react-icons/ri'
 
+function parseRoute(pathname) {
+  const clean = (pathname || '/').replace(/\/+$/, '') || '/'
+  if (clean === '/' || clean === '/home') return { view: 'home', tool: null }
+  if (clean === '/tools') return { view: 'tools', tool: null }
+  const slug = clean.slice(1)
+  const found = bySlug(slug)
+  if (found) return { view: 'tool', tool: found }
+  return { view: 'home', tool: null }
+}
+
 export default function App() {
-  const [view, setView] = useState('home')
-  const [tool, setTool] = useState(null)
+  const initial = parseRoute(window.location.pathname)
+  const [view, setView] = useState(initial.view)
+  const [activeTool, setActiveTool] = useState(initial.tool)
+  const [toolInitialValues, setToolInitialValues] = useState(null)
   const [palette, setPalette] = useState(false)
   const [toasts, setToasts] = useState([])
 
@@ -23,6 +35,17 @@ export default function App() {
       setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
     })
     return off
+  }, [])
+
+  useEffect(() => {
+    const onPop = () => {
+      const route = parseRoute(window.location.pathname)
+      setView(route.view)
+      setActiveTool(route.tool)
+      setToolInitialValues(null)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
 
   useEffect(() => {
@@ -38,11 +61,27 @@ export default function App() {
 
   const navigate = useCallback((next) => {
     if (next === 'workflows' || next === 'showcase') {
+      if (window.location.pathname !== '/') window.history.pushState({}, '', '/')
       setView('home')
+      setActiveTool(null)
       requestAnimationFrame(() => document.getElementById(next)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
       return
     }
+    const path = next === 'home' ? '/' : `/${next}`
+    if (window.location.pathname !== path) window.history.pushState({}, '', path)
     setView(next)
+    setActiveTool(null)
+    setToolInitialValues(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const openTool = useCallback((t, prefill) => {
+    if (!t) return
+    const path = `/${t.slug}`
+    if (window.location.pathname !== path) window.history.pushState({}, '', path)
+    setActiveTool(t)
+    setToolInitialValues(prefill || null)
+    setView('tool')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
@@ -53,24 +92,30 @@ export default function App() {
       <main className="shell">
         <AnimatePresence mode="wait">
           <motion.div
-            key={view}
+            key={view === 'tool' ? `tool-${activeTool?.slug}` : view}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.26, ease: [0.32, 0.72, 0, 1] }}
+            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
           >
-            {view === 'home' && <Home onOpenTool={setTool} onNavigate={navigate} />}
-            {view === 'tools' && <AllTools onOpenTool={setTool} />}
-            {view === 'pricing' && <Pricing onNavigate={navigate} />}
+            {view === 'home' && <Home onOpenTool={openTool} onNavigate={navigate} />}
+            {view === 'tools' && <AllTools onOpenTool={openTool} />}
+            {view === 'tool' && activeTool && (
+              <ToolPage
+                tool={activeTool}
+                initialValues={toolInitialValues}
+                onBack={() => navigate('tools')}
+                onOpenTool={openTool}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
         <FuzzyCritterFooter onNavigate={navigate} />
       </main>
 
-      <AnimatePresence>{tool && <ToolRunner tool={tool} onClose={() => setTool(null)} />}</AnimatePresence>
       <AnimatePresence>
-        {palette && <CommandPalette onClose={() => setPalette(false)} onTool={setTool} onNavigate={navigate} />}
+        {palette && <CommandPalette onClose={() => setPalette(false)} onTool={openTool} onNavigate={navigate} />}
       </AnimatePresence>
 
       <div className="toasts">

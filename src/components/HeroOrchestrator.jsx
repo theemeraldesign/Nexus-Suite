@@ -1,32 +1,22 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { HiBolt } from 'react-icons/hi2'
-import { RiSparkling2Fill, RiArrowRightLine, RiPlayCircleFill, RiCheckLine } from 'react-icons/ri'
+import { RiSparkling2Fill, RiPlayCircleFill } from 'react-icons/ri'
 import SpecularButton from './SpecularButton.jsx'
 import { featured, bySlug } from '../data/tools.js'
-import { execute, collectUrls } from '../services/engine.js'
 
-export default function HeroOrchestrator({ onLaunch }) {
-  const quick = featured().slice(0, 5)
+export default function HeroOrchestrator({ onLaunch, onOpenTool }) {
+  const quick = featured().slice(0, 6)
   const [slug, setSlug] = useState(quick[0].slug)
   const [value, setValue] = useState('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
-  const [phase, setPhase] = useState('idle')
-  const [preview, setPreview] = useState(null)
 
   const tool = bySlug(slug)
 
-  const run = async () => {
-    if (phase === 'busy') return
-    setPhase('busy')
-    setPreview(null)
-    try {
-      const res = await execute(tool, { [tool.fields[0].k]: value })
-      const urls = collectUrls(res.data)
-      setPreview({ kind: tool.kind, url: res.data?.url || urls[0], title: res.data?.title || tool.name })
-      setPhase('done')
-    } catch (err) {
-      setPreview({ message: err.message })
-      setPhase('error')
+  const launchSelected = () => {
+    if (onOpenTool && tool) {
+      onOpenTool(tool, value ? { [tool.fields[0]?.k || 'url']: value } : undefined)
+    } else {
+      onLaunch('tools')
     }
   }
 
@@ -47,7 +37,7 @@ export default function HeroOrchestrator({ onLaunch }) {
             <SpecularButton onClick={() => onLaunch('tools')}>
               <RiSparkling2Fill /> Explore tools
             </SpecularButton>
-            <button className="btn btn-ghost" onClick={run}>
+            <button className="btn btn-ghost" onClick={launchSelected}>
               <RiPlayCircleFill /> Try live tool
             </button>
           </div>
@@ -55,34 +45,20 @@ export default function HeroOrchestrator({ onLaunch }) {
 
         <motion.div className="glass launch-card" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, type: 'spring', stiffness: 260, damping: 26 }}>
           <label className="lbl">Quick launch</label>
-          <select value={slug} onChange={(e) => { setSlug(e.target.value); setPhase('idle'); setPreview(null) }}>
+          <select value={slug} onChange={(e) => setSlug(e.target.value)}>
             {quick.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
           </select>
-          <label className="lbl">Paste a link</label>
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder={tool.fields[0]?.ph} />
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={run} disabled={phase === 'busy'}>
-            {phase === 'busy' ? 'Working…' : <><HiBolt /> Run now</>}
+          <label className="lbl">{tool.fields[0]?.label || 'Paste a link'}</label>
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={tool.fields[0]?.ph}
+            onKeyDown={(e) => e.key === 'Enter' && launchSelected()}
+          />
+          <button className="btn btn-primary" style={{ width: '100%' }} onClick={launchSelected}>
+            <HiBolt /> Open {tool.name}
           </button>
-
-          {phase === 'busy' && (
-            <div className="progress">
-              <motion.i initial={{ width: '8%' }} animate={{ width: '88%' }} transition={{ duration: 4, ease: 'easeOut' }} />
-            </div>
-          )}
-
-          {phase === 'done' && preview && (
-            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--volt)' }}>
-              <RiCheckLine /> {preview.title} ready{preview.url && <a href={preview.url} target="_blank" rel="noreferrer">Open</a>}
-            </div>
-          )}
-          {phase === 'error' && <div className="err">{preview?.message || 'That did not work.'}</div>}
         </motion.div>
-      </div>
-
-      <div className="hero-media" style={{ marginTop: 26 }}>
-        <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1400&q=80" alt="Creator desk setup" />
-        <span className="chip top">no watermark · mp4</span>
-        <span className="chip">average run 1.4s</span>
       </div>
     </section>
   )
