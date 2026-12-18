@@ -439,15 +439,27 @@ function BooksView({ data }) {
               {author && <span style={{ fontSize: 12.5, color: '#D9FF3F' }}>{author}</span>}
               {year && <span className="metric" style={{ fontSize: 11.5, color: '#8f8f99' }}>First published {year}</span>}
               {desc && <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45, marginTop: 2 }}>{String(desc).slice(0, 120)}</p>}
-              {dlUrl && (
-                <button
-                  className="btn btn-primary"
-                  style={{ marginTop: 8, padding: '6px 12px', fontSize: 12, width: 'fit-content' }}
-                  onClick={() => download(proxyUrl(dlUrl, safeName), safeName)}
-                >
-                  <RiDownloadLine /> Download
-                </button>
-              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                {dlUrl ? (
+                  <button
+                    className="btn btn-primary"
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    onClick={() => download(proxyUrl(dlUrl, safeName), safeName)}
+                  >
+                    <RiDownloadLine /> Download
+                  </button>
+                ) : (
+                  <a
+                    className="btn btn-primary"
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    href={`https://archive.org/search?query=${encodeURIComponent(title + ' ' + author)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <RiDownloadLine /> Find PDF
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         )
