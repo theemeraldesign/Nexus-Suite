@@ -12,7 +12,7 @@ export const CATEGORIES = [
 ]
 
 const RAW = [
-  ['youtube','Video downloader','media','RiYoutubeFill','Grab video or audio from any public link.',[['url','Paste link','https://youtube.com/watch?v=…',1]],'get','video',1],
+  ['youtube','Video downloader','media','RiYoutubeFill','Grab video or audio from any public link (SocialKit).',[['url','Paste link','https://youtube.com/watch?v=…',1],['format','Format','mp4 | avi | webm | mp3 | m4a | ogg | wav'],['quality','Quality','480p | 240p | 360p | 720p | 1080p']],'post','video',1],
   ['tiktok','TikTok saver','media','RiTiktokFill','No-watermark saves from public clips.',[['url','Paste link','https://tiktok.com/@user/video/…',1]],'get','video',1],
   ['instagram','Reels & posts','media','RiInstagramFill','Photos, reels and carousels.',[['url','Paste link','https://instagram.com/p/…',1]],'get','video',1],
   ['facebook','Facebook video','media','RiFacebookFill','Public video links only.',[['url','Paste link','https://facebook.com/watch/?v=…',1]],'get','video'],
@@ -123,7 +123,11 @@ const RAW = [
   ['devtools','Page inspector','dev','RiTerminalBoxFill','Elements, network and console panels.',[['url','Page URL','https://example.com',1]],'get','json'],
   ['football','Live football','sport','RiFootballFill','Worldwide live matches.',[['league','League','all | epl | laliga | ucl | saudi']],'get','json'],
   ['cricket','Live cricket','sport','RiTrophyFill','Innings, overs and wickets.',[],'get','json'],
-  ['sports','All live sports','sport','RiTrophyFill','Every sport, worldwide.',[['sport','Sport','football | basketball | tennis | f1 | mma']],'get','json']
+  ['sports','All live sports','sport','RiTrophyFill','Every sport, worldwide.',[['sport','Sport','football | basketball | tennis | f1 | mma']],'get','json'],
+  ['randomknowledge','Random Knowledge','util','RiLightbulbFlashFill','Riddles, trivia, life hacks, quotes and affirmations (ApyHub).',[['type','Type','trivia | riddle | lifehack | quote | affirmation'],['difficulty','Difficulty (riddles)','easy | medium | hard']],'get','json'],
+  ['removebg','Remove Background','image','RiImageEditFill','Remove image backgrounds via URL (ApyHub).',[['image_url','Image URL','https://example.com/photo.jpg',1]],'post','image'],
+  ['gofile','Gofile Upload','util','RiUploadCloud2Fill','Upload files to Gofile cloud storage.',[['file','File','Select a file to upload',1]],'post','json'],
+  ['bible','Bible Lookup','util','RiBookOpenFill','Look up any Bible verse or passage.',[['passage','Passage','John 3:16',1]],'get','json']
 ]
 
 export const TOOLS = RAW.map(([slug, name, category, icon, blurb, fields, method, kind, featured]) => ({
