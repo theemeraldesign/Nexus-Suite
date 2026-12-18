@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { RiGithubFill, RiTwitterXFill, RiTelegramFill, RiWhatsappFill, RiArrowRightLine } from 'react-icons/ri'
+import { RiGithubFill, RiTwitterXFill, RiInstagramFill, RiWhatsappFill } from 'react-icons/ri'
 import { bySlug } from '../data/tools.js'
-import { toast } from '../lib/bus.js'
 
 const COLUMNS = [
   {
@@ -42,10 +41,16 @@ const COLUMNS = [
   }
 ]
 
+const SOCIALS = [
+  { href: 'https://github.com/theemeraldesign', label: 'GitHub', Icon: RiGithubFill },
+  { href: 'https://x.com/theemeraldesign', label: 'X', Icon: RiTwitterXFill },
+  { href: 'https://www.instagram.com/theemeraldesign', label: 'Instagram', Icon: RiInstagramFill },
+  { href: 'https://wa.me/2348112476004', label: 'WhatsApp', Icon: RiWhatsappFill }
+]
+
 export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
   const [pupil, setPupil] = useState({ x: 0, y: 0 })
   const [blink, setBlink] = useState(false)
-  const [email, setEmail] = useState('')
   const face = useRef(null)
 
   useEffect(() => {
@@ -94,41 +99,33 @@ export default function FuzzyCritterFooter({ onNavigate, onOpenTool }) {
         ))}
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          
-          <div className="news">
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@domain.com"
-              aria-label="Email address"
-              onKeyDown={(e) => e.key === 'Enter' && document.getElementById('news-go')?.click()}
-            />
-            <button
-              id="news-go"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'bad')
-                toast('Subscribed, check your inbox')
-                setEmail('')
-              }}
-            >
-              <RiArrowRightLine />
-            </button>
-          </div>
-        </div>
-        <div className="socials">
-          <button aria-label="GitHub"><RiGithubFill /></button>
-          <button aria-label="X"><RiTwitterXFill /></button>
-          <button aria-label="Telegram"><RiTelegramFill /></button>
-          <button aria-label="WhatsApp"><RiWhatsappFill /></button>
-        </div>
-      </div>
-
       <div className="foot-base">
         <span>© {new Date().getFullYear()} Nexus Suite. Every digital tool you need, one fast space.</span>
-        
+        <div className="socials">
+          {SOCIALS.map(({ href, label, Icon }) => (
+            <a
+              key={label}
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={label}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                border: '1px solid var(--rim)',
+                background: 'none',
+                color: '#8b8b94',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 15,
+                textDecoration: 'none'
+              }}
+            >
+              <Icon />
+            </a>
+          ))}
+        </div>
       </div>
     </footer>
   )

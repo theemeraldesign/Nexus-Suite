@@ -126,7 +126,7 @@ const RAW = [
   ['cricket','Live cricket','sport','RiTrophyFill','Innings, overs and wickets.',[],'get','json'],
   ['sports','All live sports','sport','RiTrophyFill','Every sport, worldwide.',[['sport','Sport','football | basketball | tennis | f1 | mma']],'get','json'],
   ['randomknowledge','Random Knowledge','search','RiLightbulbFlashFill','Riddles, trivia, life hacks, quotes and affirmations (ApyHub).',[['type','Type','trivia | riddle | lifehack | quote | affirmation'],['difficulty','Difficulty (riddles)','easy | medium | hard']],'get','json'],
-  ['removebg','Remove Background','util','RiImageEditFill','Remove image backgrounds by uploading a file or pasting a URL (ApyHub).',[['file','Upload image','Choose an image file'],['image_url','Or image URL','https://example.com/photo.jpg']],'post','image'],
+  ['removebg','Remove Background','util','RiImageEditFill','Remove image backgrounds by pasting an image URL (ApyHub).',[['image_url','Image URL','https://example.com/photo.jpg',1]],'post','image'],
   ['gofile','Gofile Upload','util','RiUploadCloud2Fill','Upload files to Gofile cloud storage.',[['file','File','Select a file to upload',1]],'post','json'],
   ['bible','Bible Lookup','search','RiBookOpenFill','Look up any Bible verse or passage.',[['passage','Passage','John 3:16',1]],'get','json']
 ]

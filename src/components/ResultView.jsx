@@ -735,6 +735,49 @@ function AnimeMangaView({ data }) {
   )
 }
 
+function GofileView({ data }) {
+  const link =
+    data?.downloadPage ||
+    data?.data?.downloadPage ||
+    data?.url ||
+    data?.link ||
+    ''
+
+  if (!link) {
+    return <p style={{ fontSize: 13.5, color: '#a1a1aa' }}>No download link returned.</p>
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+      <input
+        type="text"
+        readOnly
+        value={link}
+        onFocus={(e) => e.target.select()}
+        style={{
+          flex: '1 1 260px',
+          padding: '12px 14px',
+          borderRadius: 12,
+          background: 'rgba(255,255,255,0.04)',
+          border: '1px solid rgba(255,255,255,0.1)',
+          color: '#fafafa',
+          fontSize: 13.5,
+          outline: 'none'
+        }}
+      />
+      <button
+        className="btn btn-primary"
+        onClick={async () => {
+          await copy(link)
+          toast('Link copied')
+        }}
+      >
+        <RiFileCopyLine /> Copy Link
+      </button>
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
@@ -768,6 +811,7 @@ export default function ResultView({ tool, data }) {
   }
 
   if (tool.slug === 'tempnumber') return <TempNumberView data={payload} />
+  if (tool.slug === 'gofile') return <GofileView data={payload} />
 
   if (['football', 'cricket', 'sports'].includes(tool.slug)) {
     const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])
