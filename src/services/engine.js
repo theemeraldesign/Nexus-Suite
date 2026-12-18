@@ -29,16 +29,36 @@ const FRIENDLY = {
 
 async function dispatch(tool, params) {
   const isPost = tool.method === 'post'
+  const hasFile = Object.values(params).some((v) => v instanceof File)
   const clean = Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
   const url = `${BASE}/${tool.slug}${isPost ? '' : '?' + new URLSearchParams(clean).toString()}`
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT)
 
+  let body
+  let headers = {}
+  if (isPost) {
+    if (hasFile) {
+      const fd = new FormData()
+      for (const [k, v] of clean) {
+        if (v instanceof File) {
+          fd.append(tool.slug === 'removebg' ? 'image' : k, v, v.name)
+        } else {
+          fd.append(k, v)
+        }
+      }
+      body = fd
+    } else {
+      headers = { 'Content-Type': 'application/json' }
+      body = JSON.stringify(params)
+    }
+  }
+
   try {
     const res = await fetch(url, {
       method: isPost ? 'POST' : 'GET',
-      headers: isPost ? { 'Content-Type': 'application/json' } : {},
-      body: isPost ? JSON.stringify(params) : undefined,
+      headers,
+      body,
       signal: ctrl.signal
     })
     const cType = (res.headers.get('content-type') || '').toLowerCase()

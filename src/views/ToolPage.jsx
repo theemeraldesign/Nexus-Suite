@@ -31,7 +31,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
   const set = (k, v) => setValues((p) => ({ ...p, [k]: v }))
 
   const run = async () => {
-    const missing = tool.fields.find((f) => f.req && !values[f.k]?.trim())
+    const missing = tool.fields.find((f) => f.req && !(values[f.k] instanceof File || (typeof values[f.k] === 'string' && values[f.k].trim())))
     if (missing) return setError(`${missing.label} is required.`)
     setError('')
     setState('busy')
@@ -87,6 +87,14 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
                   options={f.ph.split('|').map((o) => o.trim())}
                   placeholder={`Choose ${f.label.toLowerCase()}`}
                   onChange={(val) => set(f.k, val)}
+                />
+              ) : f.k === 'file' ? (
+                <input
+                  id={`page-f-${f.k}`}
+                  type="file"
+                  accept={tool.slug === 'removebg' ? 'image/*' : undefined}
+                  onChange={(e) => set(f.k, e.target.files?.[0] || null)}
+                  style={{ padding: '12px', cursor: 'pointer' }}
                 />
               ) : f.k === 'dob' ? (
                 <input
