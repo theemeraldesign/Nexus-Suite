@@ -8,6 +8,7 @@ import { execute } from '../services/engine.js'
 import { TOOLS } from '../data/tools.js'
 import { Icon } from '../lib/icons.jsx'
 import ResultView from '../components/ResultView.jsx'
+import CustomSelect from '../components/CustomSelect.jsx'
 
 export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
   const [values, setValues] = useState(initialValues || {})
@@ -79,7 +80,22 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
           {tool.fields.map((f) => (
             <div className="field" key={f.k} style={{ margin: 0 }}>
               <label htmlFor={`page-f-${f.k}`}>{f.label}{f.req ? ' *' : ''}</label>
-              {f.k === 'text' || f.k === 'prompt' ? (
+              {f.ph?.includes('|') ? (
+                <CustomSelect
+                  id={`page-f-${f.k}`}
+                  value={values[f.k] || ''}
+                  options={f.ph.split('|').map((o) => o.trim())}
+                  placeholder={`Choose ${f.label.toLowerCase()}`}
+                  onChange={(val) => set(f.k, val)}
+                />
+              ) : f.k === 'dob' ? (
+                <input
+                  id={`page-f-${f.k}`}
+                  type="date"
+                  value={values[f.k] || ''}
+                  onChange={(e) => set(f.k, e.target.value)}
+                />
+              ) : f.k === 'text' || f.k === 'prompt' ? (
                 <textarea
                   id={`page-f-${f.k}`}
                   rows={4}
@@ -95,9 +111,6 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
                   onChange={(e) => set(f.k, e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && run()}
                 />
-              )}
-              {f.ph?.includes('|') && (
-                <p className="hint">Options: {f.ph.split('|').map((o) => o.trim()).join(' · ')}</p>
               )}
             </div>
           ))}

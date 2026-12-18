@@ -7,6 +7,7 @@ import {
 import { execute, collectUrls, download, copy, fileName } from '../services/engine.js'
 import { toast } from '../lib/bus.js'
 import { Icon } from '../lib/icons.jsx'
+import CustomSelect from './CustomSelect.jsx'
 
 export default function ToolRunner({ tool, onClose }) {
   const [values, setValues] = useState({})
@@ -68,12 +69,21 @@ export default function ToolRunner({ tool, onClose }) {
         {tool.fields.map((f) => (
           <div className="field" key={f.k}>
             <label htmlFor={`f-${f.k}`}>{f.label}{f.req ? ' *' : ''}</label>
-            {f.k === 'text' || f.k === 'prompt' ? (
+            {f.ph?.includes('|') ? (
+              <CustomSelect
+                id={`f-${f.k}`}
+                value={values[f.k] || ''}
+                options={f.ph.split('|').map((o) => o.trim())}
+                placeholder={`Choose ${f.label.toLowerCase()}`}
+                onChange={(val) => set(f.k, val)}
+              />
+            ) : f.k === 'dob' ? (
+              <input id={`f-${f.k}`} type="date" value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} />
+            ) : f.k === 'text' || f.k === 'prompt' ? (
               <textarea id={`f-${f.k}`} rows={3} placeholder={f.ph} value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} />
             ) : (
               <input id={`f-${f.k}`} placeholder={f.ph} value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} />
             )}
-            {f.ph?.includes('|') && <p className="hint">Options: {f.ph.split('|').map((o) => o.trim()).join(' · ')}</p>}
           </div>
         ))}
 

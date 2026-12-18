@@ -38,6 +38,16 @@ const NON_MEDIA_SLUGS = new Set([
   'headlines', 'encyclopedia', 'wiki', 'ai', 'chatgpt', 'gemini', 'crypto'
 ])
 
+const decodeHtml = (str) => {
+  if (typeof str !== 'string') return str
+  return str
+    .replace(/&#0*64;/g, '@')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;/g, "'")
+}
 const cleanUrl = (u) => (typeof u === 'string' ? u.replace(/\\+$/, '').trim() : u)
 const isHttpUrl = (u) => typeof u === 'string' && /^(https?:\/\/|blob:|data:)/i.test(cleanUrl(u))
 const isLocalUrl = (u) => typeof u === 'string' && /^(blob:|data:)/i.test(u)
@@ -56,9 +66,10 @@ const isAudioUrl = (u) => typeof u === 'string' && (
   /mime=audio/i.test(u)
 ) && !isPageUrl(u)
 const isImageUrl = (u) => typeof u === 'string' && (
+  /^data:image\//i.test(u) ||
   isLocalUrl(u) ||
   /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i.test(u) ||
-  /pbs\.twimg\.com|images\.unsplash\.com|qrserver\.com|pollinations\.ai/i.test(u)
+  /pbs\.twimg\.com|images\.unsplash\.com|picsum\.photos|qrserver\.com|pollinations\.ai/i.test(u)
 ) && !isPageUrl(u)
 
 const proxyUrl = (url, dlName) => {
@@ -242,15 +253,25 @@ function CryptoView({ data }) {
   }
   walkObj(data)
   if (rows.length === 0) return null
+  const fmtCrypto = (val) => {
+    const n = Number(val)
+    if (!Number.isFinite(n)) return String(val)
+    const abs = Math.abs(n)
+    if (abs >= 1e12) return `${(n / 1e12).toFixed(2)}T`
+    if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}B`
+    if (abs >= 1e6) return `${(n / 1e6).toFixed(2)}M`
+    return n.toLocaleString(undefined, { maximumFractionDigits: abs < 1 ? 6 : 2 })
+  }
+  const cleanLabel = (lbl) => lbl.replace(/^PRICES\s+/i, '').replace(/\s+MARKET CAP/i, ' Mkt Cap').replace(/\s+24H CHANGE/i, ' 24h')
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ padding: 16, borderRadius: 14, background: 'rgba(217,255,63,0.05)', border: '1px solid rgba(217,255,63,0.2)' }}>
-          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a1a1aa', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <RiCoinFill style={{ color: '#D9FF3F' }} /> {r.label}
+        <div key={i} style={{ padding: 14, borderRadius: 14, background: 'rgba(217,255,63,0.05)', border: '1px solid rgba(217,255,63,0.2)', minWidth: 0, overflow: 'hidden' }}>
+          <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a1a1aa', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <RiCoinFill style={{ color: '#D9FF3F', flex: 'none' }} /> {cleanLabel(r.label)}
           </div>
-          <div className="metric" style={{ fontSize: 20, fontWeight: 700, color: '#fafafa', marginTop: 6 }}>
-            {typeof r.value === 'number' ? r.value.toLocaleString(undefined, { maximumFractionDigits: 6 }) : String(r.value)}
+          <div className="metric" style={{ fontSize: 18, fontWeight: 700, color: '#fafafa', marginTop: 6, wordBreak: 'break-word' }}>
+            {fmtCrypto(r.value)}
           </div>
         </div>
       ))}
@@ -575,10 +596,165 @@ function TempNumberView({ data }) {
   )
 }
 
+
+function GDriveView({ data }) {
+  const dl = data.download_url || data.downloadUrl || data.direct || data.url || data.link || ''
+  const name = data.filename || data.fileName || data.name || data.title || 'Google Drive File'
+  const size = data.size || data.fileSize || ''
+  if (!dl) return null
+  return (
+    <div style={{ padding: 20, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.3)', display: 'grid', gap: 14 }}>
+      <div>
+        <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 4 }}>Direct Download Ready</div>
+        <h3 style={{ fontSize: 18, fontWeight: 700, color: '#fafafa', wordBreak: 'break-word' }}>{name}</h3>
+        {size && <div className="metric" style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 4 }}>{size}</div>}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <a className="btn btn-primary" href={dl} target="_blank" rel="noreferrer" download>
+          <RiDownloadLine /> Download Now
+        </a>
+        <button className="btn btn-ghost" onClick={async () => { await copy(dl); toast('Direct link copied!') }}>
+          <RiFileCopyLine /> Copy Link
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function RecipeView({ data }) {
+  const list = Array.isArray(data) ? data : (data.recipes || data.meals || data.results || data.items || [data])
+  const valid = list.filter((r) => r && typeof r === 'object' && (r.title || r.name || r.strMeal || r.ingredients || r.instructions))
+  if (!valid.length) return null
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      {valid.slice(0, 6).map((r, i) => {
+        const title = r.title || r.name || r.strMeal || `Recipe ${i + 1}`
+        const img = r.image || r.thumbnail || r.strMealThumb || r.img || ''
+        const ingredients = Array.isArray(r.ingredients) ? r.ingredients : (typeof r.ingredients === 'string' ? r.ingredients.split('\n').filter(Boolean) : [])
+        const steps = Array.isArray(r.instructions) ? r.instructions : (typeof r.instructions === 'string' ? r.instructions.split('\n').filter(Boolean) : (r.strInstructions ? [r.strInstructions] : []))
+        return (
+          <div key={i} style={{ padding: 18, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+              {img && <img src={img} alt={title} loading="lazy" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 12, flex: 'none' }} />}
+              <h3 style={{ fontSize: 19, fontWeight: 700, color: '#fafafa', flex: 1, minWidth: 160 }}>{title}</h3>
+            </div>
+            {ingredients.length > 0 && (
+              <div>
+                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 6 }}>Ingredients</div>
+                <ul style={{ paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13.5, color: '#e4e4e7' }}>
+                  {ingredients.map((ing, idx) => <li key={idx}>{typeof ing === 'string' ? ing : JSON.stringify(ing)}</li>)}
+                </ul>
+              </div>
+            )}
+            {steps.length > 0 && (
+              <div>
+                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8', marginBottom: 6 }}>Instructions</div>
+                <div style={{ fontSize: 13.5, color: '#e4e4e7', lineHeight: 1.65 }}>
+                  {steps.map((s, idx) => <p key={idx} style={{ marginBottom: 6 }}>{typeof s === 'string' ? s : JSON.stringify(s)}</p>)}
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+
+function MediaFallbackView({ tool, data }) {
+  const b64 = data.base64 || data.image_base64 || data.imageBase64 || data.png || data.svg || ''
+  const rawUrl = data.image || data.image_url || data.imageUrl || data.screenshot || data.qr || data.qr_url || data.qrUrl || data.video || data.video_url || data.videoUrl || data.url || data.download_url || data.result || ''
+  let imgSrc = ''
+  if (typeof b64 === 'string' && b64.length > 50) {
+    imgSrc = b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`
+  } else if (typeof rawUrl === 'string' && /^https?:|^data:image\//i.test(rawUrl.trim())) {
+    imgSrc = rawUrl.trim()
+  }
+  if (!imgSrc) return null
+  const isVid = tool.slug === 'screenrecord' || tool.slug === 'capcut' || /\.(mp4|webm|mov)(\?|$)/i.test(imgSrc)
+  const dlName = `${tool.slug}.${isVid ? 'mp4' : 'png'}`
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ borderRadius: 16, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)' }}>
+        {isVid ? (
+          <video controls playsInline preload="metadata" src={isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc)} style={{ width: '100%', maxHeight: 480, display: 'block', background: '#000' }} />
+        ) : (
+          <img src={isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc)} alt={tool.name} style={{ width: '100%', maxHeight: 480, objectFit: 'contain', display: 'block', background: '#09090b' }} />
+        )}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <button className="btn btn-primary" onClick={() => download(isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc, dlName), dlName)}>
+          <RiDownloadLine /> Download {isVid ? 'Video' : 'Image'}
+        </button>
+        {!isLocalUrl(imgSrc) && (
+          <button className="btn btn-ghost" onClick={async () => { await copy(imgSrc); toast('Link copied!') }}>
+            <RiFileCopyLine /> Copy Link
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function AnimeMangaView({ data }) {
+  const list = Array.isArray(data) ? data : (data.results || data.items || data.data || data.anime || data.manga || [])
+  if (!Array.isArray(list) || list.length === 0) return null
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+      {list.slice(0, 12).map((item, i) => {
+        const attr = item.attributes || item
+        const title = decodeHtml(attr.canonicalTitle || attr.title || attr.name || attr.titles?.en || attr.titles?.en_jp || `Entry ${i + 1}`)
+        const cover = attr.posterImage?.medium || attr.posterImage?.small || attr.coverImage?.medium || attr.image || attr.thumbnail || attr.poster || ''
+        const rating = attr.averageRating || attr.score || attr.rating || ''
+        const status = attr.status || ''
+        const synopsis = attr.synopsis || attr.description || ''
+        const url = item.url || attr.url || ''
+        return (
+          <div key={i} style={{ borderRadius: 16, overflow: 'hidden', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
+            {cover && <img src={cover} alt={title} loading="lazy" style={{ width: '100%', height: 220, objectFit: 'cover', background: '#09090b' }} />}
+            <div style={{ padding: 14, display: 'grid', gap: 6, flex: 1 }}>
+              <strong style={{ fontSize: 15, color: '#fafafa', lineHeight: 1.3 }}>{title}</strong>
+              {(rating || status) && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {rating && <span className="tag" style={{ color: '#D9FF3F' }}>★ {rating}</span>}
+                  {status && <span className="tag">{status}</span>}
+                </div>
+              )}
+              {synopsis && <p style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(synopsis).slice(0, 130)}{String(synopsis).length > 130 ? '…' : ''}</p>}
+              {url && (
+                <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={url} target="_blank" rel="noreferrer">
+                  <RiExternalLinkLine /> Details
+                </a>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
   if (tool.slug === 'shorten') return <ShortenView data={payload} />
+  if (['qr', 'screenshot', 'screenrecord', 'maker', 'image', 'capcut'].includes(tool.slug)) {
+    const mf = MediaFallbackView({ tool, data: payload })
+    if (mf) return mf
+  }
+  if (['anime', 'manga'].includes(tool.slug)) {
+    const am = AnimeMangaView({ data: payload })
+    if (am) return am
+  }
+  if (tool.slug === 'gdrive') {
+    const gv = <GDriveView data={payload} />
+    if (gv) return gv
+  }
+  if (tool.slug === 'recipe') {
+    const rpv = <RecipeView data={payload} />
+    if (rpv) return rpv
+  }
   if (tool.slug === 'crypto') {
     const cv = <CryptoView data={payload} />
     if (cv) return cv
@@ -602,14 +778,14 @@ export default function ResultView({ tool, data }) {
 
   const { videos, audios, images, links } = collectMedia(payload, tool.slug)
 
-  const title = payload.title || payload.name || payload.song || payload.track || ''
+  const title = decodeHtml(payload.title || payload.name || payload.song || payload.track || '')
   const author = payload.author || payload.creator || payload.artist || payload.channel || payload.uploader || ''
   const duration = payload.duration || payload.length || ''
   const description = payload.description || payload.caption || payload.summary || ''
 
   const mainText = payload.translation || payload.translatedText || payload.translated
     || payload.response || payload.reply || payload.answer
-    || payload.lyrics || payload.transcript || payload.markdown || payload.content
+    || payload.lyrics || payload.lrc || payload.transcript || payload.markdown || payload.content
     || (typeof payload.result === 'string' ? payload.result : '')
     || payload.output || (tool.slug !== 'tr2' ? payload.text : '') || ''
 
@@ -620,7 +796,7 @@ export default function ResultView({ tool, data }) {
     if (v === null || v === undefined || v === '') return false
     if (typeof v === 'object') return false
     if (isHttpUrl(v)) return false
-    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'response', 'reply', 'translated', 'translation', 'translatedText', 'lyrics', 'transcript', 'answer', 'result', 'output', 'markdown', 'content', 'ok', 'media_type'].includes(k)) return false
+    if (['title', 'name', 'song', 'track', 'author', 'creator', 'artist', 'channel', 'uploader', 'duration', 'length', 'description', 'caption', 'summary', 'text', 'response', 'reply', 'translated', 'translation', 'translatedText', 'lyrics', 'transcript', 'answer', 'result', 'output', 'markdown', 'content', 'ok', 'media_type', 'provider', 'source', 'note', 'trending', 'count', 'lines_count', 'linescount', 'processing_ms', 'processingms', 'matched_from_other_source', 'matchedfromothersource', 'lrc', 'op', 'owner'].includes(k)) return false
     return true
   })
 
@@ -694,7 +870,7 @@ export default function ResultView({ tool, data }) {
                 className={i === 0 ? 'btn btn-primary' : 'btn btn-ghost'}
                 onClick={() => download(proxyUrl(a.url, fileName(a.url, `${tool.slug}.mp3`)), fileName(a.url, `${tool.slug}.mp3`))}
               >
-                <RiDownloadLine /> {a.label || 'Download Audio'}
+                <RiDownloadLine /> {/preview/i.test(a.label || '') ? 'Download Audio' : (a.label || 'Download Audio')}
               </button>
             ))}
           </div>
