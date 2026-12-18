@@ -47,9 +47,13 @@ const isPageUrl = (u) => {
 }
 const isVideoUrl = (u) => typeof u === 'string' && (
   /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(u) ||
+  /googlevideo\.com\/videoplayback/i.test(u) ||
   /video\.twimg\.com|tiktokcdn|snssdk\.com|fbcdn\.net.*\.mp4|cdninstagram\.com.*\.mp4/i.test(u)
 ) && !isPageUrl(u)
-const isAudioUrl = (u) => typeof u === 'string' && /\.(mp3|wav|m4a|ogg|flac)(\?|$)/i.test(u) && !isPageUrl(u)
+const isAudioUrl = (u) => typeof u === 'string' && (
+  /\.(mp3|wav|m4a|ogg|flac)(\?|$)/i.test(u) ||
+  /mime=audio/i.test(u)
+) && !isPageUrl(u)
 const isImageUrl = (u) => typeof u === 'string' && (
   isLocalUrl(u) ||
   /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i.test(u) ||
@@ -101,10 +105,10 @@ function collectMedia(data, slug) {
       if (!isHttpUrl(node) || isPageUrl(node)) return
       if (['thumb', 'thumbnail', 'poster', 'cover', 'avatar', 'icon', 'image', 'img', 'photo'].includes(kLow) || isImageUrl(node)) {
         addUnique(images, node, labelize(key || 'Image'))
-      } else if (allowVideo && (['hdplay', 'play', 'nowm', 'nowatermark', 'video', 'video_url', 'mp4'].includes(kLow) || isVideoUrl(node))) {
-        addUnique(videos, node, kLow === 'hdplay' ? 'HD No Watermark' : kLow === 'nowm' ? 'No Watermark' : labelize(key || 'Video'), true)
-      } else if (['music', 'audio', 'audio_url', 'mp3', 'sound'].includes(kLow) || isAudioUrl(node)) {
+      } else if (['music', 'audio', 'audio_url', 'audiourl', 'mp3', 'sound'].includes(kLow) || isAudioUrl(node)) {
         addUnique(audios, node, labelize(key || 'Audio'))
+      } else if (allowVideo && (['hdplay', 'play', 'nowm', 'nowatermark', 'video', 'video_url', 'videourl', 'mp4'].includes(kLow) || isVideoUrl(node))) {
+        addUnique(videos, node, kLow === 'hdplay' ? 'HD No Watermark' : kLow === 'nowm' ? 'No Watermark' : labelize(key || 'Video'), true)
       } else {
         addUnique(links, node, labelize(key || 'Link'))
       }
@@ -133,7 +137,7 @@ function collectMedia(data, slug) {
     }
 
     if (typeof node === 'object') {
-      const priority = ['hdplay', 'nowm', 'play', 'video_url', 'mp4', 'image', 'url', 'download_url']
+      const priority = ['hdplay', 'nowm', 'play', 'video_url', 'videoUrl', 'audioUrl', 'mp4', 'image', 'url', 'download_url']
       for (const pk of priority) {
         if (pk in node && typeof node[pk] === 'string' && isHttpUrl(node[pk]) && !isPageUrl(node[pk])) {
           walk(node[pk], pk)
