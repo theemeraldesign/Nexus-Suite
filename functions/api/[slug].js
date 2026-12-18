@@ -92,11 +92,21 @@ export async function onRequest({ request, env, params }) {
   }
 
   try {
-    const reqSearch = new URL(request.url).search
+    let reqSearch = new URL(request.url).search
+    if (rawSlug === 'youtube') {
+      const u = new URL(request.url)
+      const rawUrl = u.searchParams.get('url') || ''
+      const m = rawUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/))([a-zA-Z0-9_-]{11})/)
+      if (m) {
+        u.searchParams.set('url', `https://www.youtube.com/watch?v=${m[1]}`)
+        reqSearch = u.search
+      }
+    }
     const res = await fetch(`${UPSTREAM}/${rawSlug}${reqSearch}`, {
       method: request.method,
       headers: {
         'x-api-key': env.PAKI_API_KEY,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
         'Accept': 'application/json, text/plain, */*',
         ...(body ? { 'Content-Type': 'application/json' } : {})
       },
