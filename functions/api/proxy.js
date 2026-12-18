@@ -1,6 +1,6 @@
 export async function onRequestGet({ request }) {
   const reqUrl = new URL(request.url)
-  const target = reqUrl.searchParams.get('url')
+  const target = (reqUrl.searchParams.get('url') || '').replace(/\\+$/, '').trim()
 
   if (!target || !/^https?:\/\//i.test(target)) {
     return new Response('Missing or invalid url parameter', { status: 400 })

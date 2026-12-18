@@ -62,7 +62,7 @@ async function dispatch(tool, params) {
     try { json = JSON.parse(text) } catch {}
     if (!json) {
       if (res.ok && text.trim()) return { ok: true, data: { result: text.trim() } }
-      throw new EngineError('The source returned something unreadable.', 'bad_body')
+      throw new EngineError(`Upstream error (${res.status}). ${text.slice(0, 120).replace(/<[^>]*>/g, '').trim() || 'Empty or unreadable response.'}`, 'bad_body')
     }
     if (json.ok === false) {
       const code = json.error?.code || 'source'

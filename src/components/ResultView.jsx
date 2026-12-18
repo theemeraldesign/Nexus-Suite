@@ -38,7 +38,8 @@ const NON_MEDIA_SLUGS = new Set([
   'headlines', 'encyclopedia', 'wiki', 'ai', 'chatgpt', 'gemini', 'crypto'
 ])
 
-const isHttpUrl = (u) => typeof u === 'string' && /^(https?:\/\/|blob:|data:)/i.test(u)
+const cleanUrl = (u) => (typeof u === 'string' ? u.replace(/\\+$/, '').trim() : u)
+const isHttpUrl = (u) => typeof u === 'string' && /^(https?:\/\/|blob:|data:)/i.test(cleanUrl(u))
 const isLocalUrl = (u) => typeof u === 'string' && /^(blob:|data:)/i.test(u)
 const isPageUrl = (u) => {
   if (!isHttpUrl(u) || isLocalUrl(u)) return false
@@ -87,13 +88,16 @@ function collectMedia(data, slug) {
   const seenLabel = new Set()
   const allowVideo = !NON_MEDIA_SLUGS.has(slug)
 
-  const addUnique = (arr, url, label, dedupeLabel = false) => {
+  const addUnique = (arr, rawUrl, label, dedupeLabel = false) => {
+    const url = cleanUrl(rawUrl)
     if (!isHttpUrl(url) || seenUrl.has(url)) return
-    const lKey = String(label || '').toLowerCase().trim()
+    const resMatch = url.match(/\/(\d{3,4}x\d{3,4})\//)
+    const finalLabel = resMatch ? resMatch[1] : label
+    const lKey = String(finalLabel || '').toLowerCase().trim()
     if (dedupeLabel && lKey && seenLabel.has(lKey)) return
     seenUrl.add(url)
     if (lKey) seenLabel.add(lKey)
-    arr.push({ url, label })
+    arr.push({ url, label: finalLabel })
   }
 
   const walk = (node, key = '') => {
