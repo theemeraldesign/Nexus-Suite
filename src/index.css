@@ -183,6 +183,19 @@ kbd { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color
 .field input::placeholder, .field textarea::placeholder { color: var(--faint); }
 .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--ink); background: #fff; }
 
+/* WhatsApp channel reaction picker */
+.reaction-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.reaction-choice { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 22px; transition: background-color 140ms, border-color 140ms, transform 140ms var(--out); }
+.reaction-choice[aria-pressed='true'] { background: var(--lime); border-color: var(--line-strong); }
+.reaction-choice:active { transform: scale(0.95); }
+.reaction-custom { display: flex; gap: 8px; margin-top: 10px; }
+.reaction-custom input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); outline: none; }
+.reaction-custom input:focus { border-color: var(--ink); background: #fff; }
+.reaction-custom .btn { align-self: stretch; height: 48px; }
+.reaction-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+.reaction-error { margin-top: 6px; color: var(--danger); font-size: 13px; }
+.reaction-success { padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--lime-wash); color: var(--ink); font-size: 14px; font-weight: 500; animation: rise 180ms var(--out); }
+
 /* footer */
 .ftr { margin-top: 96px; padding: 40px 0 56px; border-top: 1px solid var(--line); }
 .ftr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
