@@ -100,7 +100,7 @@ const RAW = [
   ['tr2','Language detect','convert','RiTranslate','Detect the language of a text.',[['text','Text','bonjour le monde',1]],'get','json'],
   ['shorten','Link shortener','convert','RiLinkM','Short link with click stats.',[['url','Long URL','https://example.com/very/long/path',1]],'get','text'],
   ['fancytext','Fancy text','convert','RiQuillPenFill','Stylised unicode fonts.',[['text','Text','nexus',1]],'get','text'],
-  ['tools','Text toolkit','convert','RiFileTextFill','Case, count, clean and slugify.',[['text','Text','Hello World',1],['op','Operation','hash | upper | lower | title | count | slugify | reverse | base64 | clean']],'get','text'],
+  ['texttoolkit','Text toolkit','convert','RiFileTextFill','Case, count, clean and slugify.',[['text','Text','Hello World',1],['op','Operation','hash | upper | lower | title | count | slugify | reverse | base64 | clean']],'get','text'],
   ['timezone','Timezone convert','convert','RiTimeFill','Convert between zones.',[['q','From to target','14:00 UTC to WAT',1]],'get','text'],
   ['roman','Roman numerals','convert','RiBookletFill','Number to numeral and back.',[['q','Value','1994',1]],'get','text'],
   ['age','Age calculator','convert','RiCakeFill','Exact years, months, days.',[['dob','Birthdate','2000-01-15',1]],'get','json'],
@@ -135,6 +135,7 @@ const RAW = [
 
 export const TOOLS = RAW.map(([slug, name, category, icon, blurb, fields, method, kind, featured]) => ({
   slug,
+  ...(slug === 'texttoolkit' ? { endpoint: 'tools' } : {}),
   name,
   category,
   icon,

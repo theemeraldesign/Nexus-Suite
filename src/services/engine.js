@@ -27,11 +27,28 @@ const FRIENDLY = {
   timeout: 'The source took too long. Try again.'
 }
 
+function responseError(status, json, html) {
+  const code = json?.error?.code || json?.code || ''
+  if (FRIENDLY[code]) return new EngineError(FRIENDLY[code], code)
+  if (status === 401) return new EngineError('The service rejected its API key. Please try again later.', 'unauthorized')
+  if (status === 403) return new EngineError('This request is not allowed.', 'forbidden')
+  if (status === 404) return new EngineError(FRIENDLY.not_found, 'not_found')
+  if (status === 429) return new EngineError(FRIENDLY.rate_limited, 'rate_limited')
+  if (status >= 500) return new EngineError('The service is temporarily unavailable. Please try again in a moment.', 'upstream')
+  if (html) return new EngineError('The service returned an unexpected webpage. Please check your input and try again.', 'bad_body')
+
+  const message = json?.error?.message || json?.message || json?.error
+  if (typeof message === 'string' && message.trim()) {
+    return new EngineError(message.trim().slice(0, 180), code || 'source')
+  }
+  return new EngineError(`The request failed (${status}). Please check your input and try again.`, 'request')
+}
+
 async function dispatch(tool, params) {
   const isPost = tool.method === 'post'
   const hasFile = Object.values(params).some((v) => v instanceof File)
   const clean = Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
-  const url = `${BASE}/${tool.slug}${isPost ? '' : '?' + new URLSearchParams(clean).toString()}`
+  const url = `${BASE}/${tool.endpoint || tool.slug}${isPost ? '' : '?' + new URLSearchParams(clean).toString()}`
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT)
 
@@ -80,13 +97,15 @@ async function dispatch(tool, params) {
     const text = await res.text()
     let json = null
     try { json = JSON.parse(text) } catch {}
+    const isHtml = cType.includes('text/html') || /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(text)
+    if (!res.ok) throw responseError(res.status, json, isHtml)
     if (!json) {
+      if (isHtml) throw responseError(res.status, null, true)
       if (res.ok && text.trim()) return { ok: true, data: { result: text.trim() } }
-      throw new EngineError(`Upstream error (${res.status}). ${text.slice(0, 120).replace(/<[^>]*>/g, '').trim() || 'Empty or unreadable response.'}`, 'bad_body')
+      throw responseError(res.status, null, isHtml)
     }
-    if (json.ok === false) {
-      const code = json.error?.code || 'source'
-      throw new EngineError(FRIENDLY[code] || json.error?.message || 'The source refused that request.', code)
+    if (json.ok === false || json.success === false) {
+      throw responseError(res.status, json, false)
     }
     return json
   } catch (err) {

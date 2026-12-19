@@ -10,6 +10,7 @@ const fail = (status, code, message) => Response.json({ ok: false, error: { code
 export async function onRequest({ request, env, params }) {
   const rawSlug = Array.isArray(params.slug) ? params.slug.join('/') : params.slug
   const tool = TOOLS.find((t) => t.slug === rawSlug)
+  const upstreamSlug = tool?.endpoint || rawSlug
   const isExtra = EXTRA_ALLOWED.has(rawSlug)
 
   if ((!tool && !isExtra) || BLOCKED.has(rawSlug)) {
@@ -248,7 +249,7 @@ export async function onRequest({ request, env, params }) {
 
   try {
     const reqSearch = new URL(request.url).search
-    const res = await fetch(`${UPSTREAM}/${rawSlug}${reqSearch}`, {
+    const res = await fetch(`${UPSTREAM}/${upstreamSlug}${reqSearch}`, {
       method: request.method,
       headers: {
         'x-api-key': env.PAKI_API_KEY,
