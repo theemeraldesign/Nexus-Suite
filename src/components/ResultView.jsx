@@ -3,7 +3,10 @@ import {
   RiDownloadLine, RiFileCopyLine, RiExternalLinkLine,
   RiPlayCircleFill, RiVolumeUpLine, RiFileTextLine,
   RiRefreshLine, RiMailOpenLine, RiSmartphoneLine, RiTrophyFill,
-  RiBookOpenLine, RiLinkM, RiCoinFill
+  RiBookOpenLine, RiLinkM, RiCoinFill, RiGlobalFill,
+  RiInstagramFill, RiTiktokFill, RiYoutubeFill, RiGithubFill,
+  RiTwitterXFill, RiTelegramFill, RiTwitchFill, RiSnapchatFill,
+  RiPinterestFill, RiFacebookFill, RiWhatsappFill
 } from 'react-icons/ri'
 import { download, copy, fileName, execute } from '../services/engine.js'
 import { bySlug } from '../data/tools.js'
@@ -778,10 +781,100 @@ function GofileView({ data }) {
   )
 }
 
+const PLATFORM_ICONS = {
+  youtube: RiYoutubeFill,
+  tiktok: RiTiktokFill,
+  instagram: RiInstagramFill,
+  facebook: RiFacebookFill,
+  twitter: RiTwitterXFill,
+  x: RiTwitterXFill,
+  telegram: RiTelegramFill,
+  whatsapp: RiWhatsappFill,
+  twitch: RiTwitchFill,
+  snapchat: RiSnapchatFill,
+  pinterest: RiPinterestFill,
+  github: RiGithubFill
+}
+
+function StalkerView({ data }) {
+  const username = data.username || data.handle || data.user || data.query || ''
+  const source =
+    (Array.isArray(data.results) && data.results) ||
+    (Array.isArray(data.accounts) && data.accounts) ||
+    (Array.isArray(data.platforms) && data.platforms) ||
+    (Array.isArray(data.data) && data.data) ||
+    (Array.isArray(data) ? data : [])
+
+  const entries = source.length
+    ? source.map((item, index) => {
+        if (typeof item === 'string') {
+          return { platform: item, url: '', status: '', username, index }
+        }
+        if (!item || typeof item !== 'object') return null
+        const platform = item.platform || item.site || item.network || item.name || item.title || item.label || `Platform ${index + 1}`
+        return {
+          platform,
+          username: item.username || item.handle || item.user || username,
+          url: item.url || item.link || item.profile_url || item.profileUrl || '',
+          status: item.status || (item.exists === true ? 'Found' : item.exists === false ? 'Not found' : ''),
+          index
+        }
+      }).filter(Boolean)
+    : Object.entries(data).filter(([key, value]) => {
+        if (['username', 'handle', 'user', 'query', 'ok', 'status', 'count', 'results', 'accounts', 'platforms', 'data'].includes(key.toLowerCase())) return false
+        return typeof value === 'string' || (value && typeof value === 'object')
+      }).map(([key, value], index) => {
+        const platform = typeof value === 'object' ? (value.platform || value.name || labelize(key)) : labelize(key)
+        const url = typeof value === 'string' ? value : (value.url || value.link || value.profile_url || value.profileUrl || '')
+        return {
+          platform,
+          username: typeof value === 'object' ? (value.username || value.handle || value.user || username) : username,
+          url,
+          status: typeof value === 'object' ? (value.status || (value.exists === true ? 'Found' : value.exists === false ? 'Not found' : '')) : '',
+          index
+        }
+      })
+
+  if (!entries.length) return null
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+      {entries.map((entry) => {
+        const key = String(entry.platform).trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+        const directKey = Object.keys(PLATFORM_ICONS).find((name) => key.includes(name))
+        const Icon = directKey ? PLATFORM_ICONS[directKey] : RiGlobalFill
+        const found = /^found$|^exists$/i.test(entry.status)
+        const notFound = /not found|missing|absent|false/i.test(entry.status)
+        return (
+          <div key={`${entry.platform}-${entry.index}`} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 76, padding: 14, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+            <span style={{ width: 42, height: 42, display: 'grid', placeItems: 'center', flex: 'none', borderRadius: 12, background: '#fff', border: '1px solid var(--line)', color: 'var(--ink)', fontSize: 21 }}>
+              <Icon aria-hidden="true" />
+            </span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <strong style={{ display: 'block', fontSize: 14.5, color: 'var(--ink)', lineHeight: 1.25 }}>{entry.platform}</strong>
+              {entry.username && <span className="metric" style={{ display: 'block', marginTop: 3, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.username}</span>}
+              {entry.status && <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, color: found ? 'var(--ink)' : notFound ? 'var(--muted)' : 'var(--muted)' }}>{entry.status}</span>}
+            </div>
+            {isHttpUrl(entry.url) && (
+              <a className="btn btn-quiet" style={{ width: 40, height: 40, minWidth: 40, padding: 0, borderRadius: '50%' }} href={entry.url} target="_blank" rel="noreferrer" aria-label={`Open ${entry.platform}`}>
+                <RiExternalLinkLine />
+              </a>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function ResultView({ tool, data }) {
   const payload = data && typeof data === 'object' ? data : { result: String(data ?? '') }
 
   if (tool.slug === 'shorten') return <ShortenView data={payload} />
+  if (tool.slug === 'stalker') {
+    const sv = <StalkerView data={payload} />
+    if (sv) return sv
+  }
   if (['qr', 'screenshot', 'screenrecord', 'maker', 'image', 'capcut'].includes(tool.slug)) {
     const mf = MediaFallbackView({ tool, data: payload })
     if (mf) return mf
@@ -925,7 +1018,7 @@ export default function ResultView({ tool, data }) {
         <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
           {images.map((img, i) => (
             <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: 'var(--panel-2)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column' }}>
-              <img src={isLocalUrl(img.url) ? img.url : proxyUrl(img.url)} alt={img.label || `Result ${i + 1}`} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', display: 'block', background: 'var(--panel-2)' }} loading="lazy" />
+              <img src={isLocalUrl(img.url) ? img.url : proxyUrl(img.url)} alt={img.label || 'Generated result'} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', display: 'block', background: 'var(--panel-2)' }} loading="lazy" />
               <div style={{ display: 'flex', gap: 8, padding: 10, justifyContent: 'space-between' }}>
                 <button className="btn btn-primary" style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }} onClick={() => download(isLocalUrl(img.url) ? img.url : proxyUrl(img.url, `${tool.slug}-${i + 1}.png`), `${tool.slug}-${i + 1}.png`)}>
                   <RiDownloadLine /> Download
@@ -977,11 +1070,20 @@ export default function ResultView({ tool, data }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
           {arrayItems[1].slice(0, 24).map((item, idx) => {
             const itemUrl = item.url || item.link || item.download_url
-            const itemTitle = item.title || item.name || item.label || item.word || item.match || item.endpoint || item.slug || item.key || Object.values(item).find(v => typeof v === 'string') || `Entry ${idx + 1}`
-            const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date || Object.entries(item).filter(([k, v]) => typeof v === 'number' || (typeof v === 'string' && v !== itemTitle && !/^https?:/.test(v))).slice(0, 3).map(([k, v]) => `${labelize(k)}: ${v}`).join(' · ')
+            const itemTitle = item.platform || item.site || item.network || item.title || item.name || item.label || item.word || item.match || item.endpoint || item.slug || item.key
+              || Object.entries(item).find(([k, v]) => typeof v === 'string' && !/^https?:/.test(v) && !['url', 'link', 'download_url', 'downloadUrl', 'profile_url', 'profileUrl'].includes(k))?.[1]
+            const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date
+              || Object.entries(item).filter(([k, v]) =>
+                k !== 'platform' && k !== 'site' && k !== 'network'
+                && k !== 'title' && k !== 'name' && k !== 'label'
+                && k !== 'url' && k !== 'link' && k !== 'download_url' && k !== 'downloadUrl'
+                && k !== 'profile_url' && k !== 'profileUrl'
+                && (typeof v === 'number' || (typeof v === 'string' && v !== itemTitle && !/^https?:/.test(v)))
+              ).slice(0, 3).map(([k, v]) => `${labelize(k)}: ${v}`).join(' · ')
+            const displayTitle = itemTitle ? String(itemTitle) : `Item ${idx + 1}`
             return (
               <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <strong style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
+                <strong style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.35 }}>{displayTitle}</strong>
                 {itemSub && <span style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>{String(itemSub).slice(0, 200)}</span>}
                 {isHttpUrl(itemUrl) && !isPageUrl(itemUrl) && (
                   <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={itemUrl} target="_blank" rel="noreferrer">

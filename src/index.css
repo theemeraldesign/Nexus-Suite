@@ -27,10 +27,12 @@ body {
   color: var(--text);
   background: #fff;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+a { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 a { color: inherit; }
 ::selection { background: var(--lime); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
