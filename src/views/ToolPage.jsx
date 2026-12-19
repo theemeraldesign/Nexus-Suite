@@ -4,7 +4,7 @@ import { execute } from '../services/engine.js'
 import { bySlug } from '../data/tools.js'
 import { Icon } from '../lib/icons.jsx'
 import { displayName, displayBlurb, categoryLabel, RUN_LABEL, LISTED } from '../lib/format.js'
-import ResultView from '../components/ResultView.jsx'
+import ResultView, { resultItems } from '../components/ResultView.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import ToolRows from '../components/ToolRows.jsx'
 
@@ -199,7 +199,19 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
         params = { ...values, ...(code ? { version_code: Number(code) } : {}) }
       }
 
-      const res = await execute(activeTool, params)
+      let res = await execute(activeTool, params)
+      if (tool.slug === 'moviebox' && !params.id && !resultItems(res.data, ['results', 'movies', 'series', 'items']).length) {
+        // A series searched as a movie (or the reverse) finds nothing, so try the other type once.
+        const other = String(params.type) === '1' ? '2' : '1'
+        try {
+          const retry = await execute(activeTool, { ...params, type: other })
+          if (resultItems(retry.data, ['results', 'movies', 'series', 'items']).length) {
+            res = retry
+            params = { ...params, type: other }
+            setValues((v) => ({ ...v, type: other }))
+          }
+        } catch {}
+      }
       if (['channelreact', 'channelreact-alt'].includes(tool.slug)) {
         setValues(tool.slug === 'channelreact-alt'
           ? { url: '', emoji: '', mode: values.mode, targetBots: '20' }
@@ -208,7 +220,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
         setComplete(true)
       } else {
         const data = ['moviebox', 'getmodapk'].includes(tool.slug)
-          ? { ...(Array.isArray(res.data) ? { results: res.data } : res.data || {}), query: values.q, type: values.type, page: 1 }
+          ? { ...(Array.isArray(res.data) ? { results: res.data } : res.data || {}), query: values.q, type: params.type ?? values.type, page: 1 }
           : res.data
         setResult({ ...res, data })
       }

@@ -24,6 +24,8 @@ const DAVID_ENDPOINTS = new Map([
   ['movie/moviebox/download', 'movie/moviebox/download'],
   ['apk/getmod', 'apk/getmod']
 ])
+// Lists that barely change are cached briefly so repeat visits do not spend the provider's small free allowance.
+const CACHE_SECONDS = { 'tempnumber/hs3x/numbers': 600, 'livesport/streams': 120, 'movie/moviebox/download': 600 }
 const HEAVSTAL_ENDPOINT = 'https://heavstal.com.ng/api/v1/tools/web2apk'
 const hits = new Map()
 const fail = (status, code, message) => Response.json({ ok: false, error: { code, message } }, { status })
@@ -62,7 +64,7 @@ function parseGetModsSearch(html) {
   }).filter((item) => item.title && /^https?:\/\//i.test(item.url)).slice(0, 40)
 }
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   const rawSlug = Array.isArray(params.slug) ? params.slug.join('/') : params.slug
   const tool = TOOLS.find((t) => t.slug === rawSlug)
   const upstreamSlug = tool?.endpoint || rawSlug
@@ -96,18 +98,28 @@ export async function onRequest({ request, env, params }) {
     if (query.length < 2 || query.length > 80) return fail(400, 'invalid_input', 'Enter an app name between 2 and 80 characters.')
     if (!Number.isInteger(page) || page < 1 || page > 50) return fail(400, 'invalid_input', 'Choose a page from 1 to 50.')
     try {
-      const searchUrl = new URL(`https://getmodsapk.com/search/${encodeURIComponent(query)}`)
-      if (page > 1) searchUrl.searchParams.set('page', String(page))
-      const res = await fetch(searchUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; NexusSuite/1.0)',
-          'Accept': 'text/html'
-        },
-        signal: AbortSignal.timeout(30000)
-      })
-      if (!res.ok) return fail(res.status, 'search_error', `App search failed (${res.status}).`)
-      const html = await res.text()
-      if (html.length > 1500000) return fail(502, 'invalid_response', 'The app catalogue response was too large.')
+      const q = encodeURIComponent(query)
+      const candidates = [`https://getmodsapk.com/search/${q}`, `https://getmodsapk.com/?s=${q}`]
+      let html = ''
+      let lastStatus = 0
+      for (const base of candidates) {
+        const searchUrl = new URL(base)
+        if (page > 1) searchUrl.searchParams.set('page', String(page))
+        const res = await fetch(searchUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; NexusSuite/1.0)',
+            'Accept': 'text/html'
+          },
+          signal: AbortSignal.timeout(30000)
+        })
+        lastStatus = res.status
+        if (!res.ok) continue
+        const text = await res.text()
+        if (text.length > 1500000) return fail(502, 'invalid_response', 'The app catalogue response was too large.')
+        if (parseGetModsSearch(text).length || !html) html = text
+        if (parseGetModsSearch(text).length) break
+      }
+      if (!html) return fail(502, 'search_error', `The app catalogue is not responding right now (${lastStatus}).`)
       const results = parseGetModsSearch(html)
       return Response.json({ ok: true, data: { query, page, results } }, { headers: { 'Cache-Control': 'no-store' } })
     } catch (err) {
@@ -206,8 +218,15 @@ export async function onRequest({ request, env, params }) {
         return fail(400, 'invalid_input', 'Choose a supported mailbox provider.')
       }
     }
+    const upstreamUrl = `https://apis.davidcyril.name.ng/${endpoint}${query}`
+    const ttl = request.method === 'GET' ? CACHE_SECONDS[endpoint] : 0
+    const cacheKey = new Request(upstreamUrl)
+    if (ttl) {
+      const hit = await caches.default.match(cacheKey)
+      if (hit) return new Response(hit.body, { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Cache': 'HIT' } })
+    }
     try {
-      const res = await fetch(`https://apis.davidcyril.name.ng/${endpoint}${query}`, {
+      const res = await fetch(upstreamUrl, {
         method: request.method,
         headers: {
           'x-api-key': env.DAVID_CYRIL_API_KEY,
@@ -223,6 +242,9 @@ export async function onRequest({ request, env, params }) {
       try { data = JSON.parse(text) } catch {}
       if (!res.ok || data?.success === false || data?.status === 'error') {
         const message = data?.error?.message || data?.error || data?.message || `David Cyril API error (${res.status}).`
+        if (res.status === 429 || /limit|quota|exceed/i.test(String(message))) {
+          return fail(429, 'quota', 'This tool has reached its usage limit for now. Try again later.')
+        }
         return fail(res.status || 502, 'provider_error', typeof message === 'string' ? message.slice(0, 180) : 'The provider could not complete this request.')
       }
       if (!data && contentType.includes('text/html')) {
@@ -235,6 +257,11 @@ export async function onRequest({ request, env, params }) {
         return Response.json({ ok: true, data: { email, provider: 'david', token: result?.token || result?.id || '' } }, {
           headers: { 'Cache-Control': 'no-store' }
         })
+      }
+      if (ttl && data) {
+        waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` }
+        })))
       }
       return new Response(data ? JSON.stringify(data) : JSON.stringify({ ok: true, result: text.slice(0, 8000) }), {
         status: 200,

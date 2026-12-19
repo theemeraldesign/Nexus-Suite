@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import {
   RiDownloadLine, RiFileCopyLine, RiExternalLinkLine,
   RiPlayCircleFill, RiVolumeUpLine, RiFileTextLine,
@@ -381,6 +381,69 @@ function SportsView({ items }) {
   )
 }
 
+const textOf = (v) => {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'string' || typeof v === 'number') return String(v).trim()
+  if (typeof v === 'object') {
+    const name = v.name || v.display_name || ''
+    const addr = v.email || v.address || v.number || v.value || ''
+    return [name, addr && name ? `<${addr}>` : addr].filter(Boolean).join(' ')
+  }
+  return ''
+}
+const pickText = (obj, keys) => {
+  for (const k of keys) {
+    const t = textOf(obj?.[k])
+    if (t) return t
+  }
+  return ''
+}
+const stripTags = (html) => String(html)
+  .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+function RawResponse({ data, label = 'Show raw response' }) {
+  let text = ''
+  try { text = JSON.stringify(data, null, 2) } catch { text = String(data) }
+  return (
+    <details className="raw">
+      <summary>{label}</summary>
+      <pre className="metric">{text.slice(0, 6000)}{text.length > 6000 ? '\n…' : ''}</pre>
+    </details>
+  )
+}
+
+// One email or SMS: shows whatever the provider sent, and keeps every field one tap away.
+function MessageCard({ raw }) {
+  const m = raw && typeof raw === 'object' ? raw : { text: String(raw) }
+  const subject = pickText(m, ['subject', 'Subject', 'title', 'mail_subject', 'headline'])
+  const from = pickText(m, ['from', 'From', 'sender', 'from_email', 'fromEmail', 'from_address', 'originator', 'address'])
+  const when = pickText(m, ['date', 'time', 'received', 'receivedAt', 'received_at', 'created_at', 'createdAt', 'timestamp'])
+  const body = pickText(m, ['text', 'body', 'message', 'content', 'intro', 'snippet', 'preview', 'textBody', 'plain']) || (m.html ? stripTags(m.html) : '')
+  const rest = Object.entries(m).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object').slice(0, 24)
+  return (
+    <div className="msg">
+      {subject && <div className="msg-sub">{subject}</div>}
+      <div className="msg-meta">{[from && `From ${from}`, when].filter(Boolean).join(' · ') || 'Unknown sender'}</div>
+      {body && <div className="msg-body">{body.slice(0, 2000)}</div>}
+      {rest.length > 0 && (
+        <details className="raw">
+          <summary>All details</summary>
+          <dl className="kv">{rest.map(([k, v]) => <div key={k}><dt>{labelize(k)}</dt><dd className="metric">{String(v).slice(0, 400)}</dd></div>)}</dl>
+        </details>
+      )}
+    </div>
+  )
+}
+
+const Address = ({ value }) => {
+  const [local, domain] = String(value).split('@')
+  return domain ? <>{local}<wbr />@{domain}</> : <>{value}</>
+}
+
 function TempMailView({ data }) {
   const [inbox, setInbox] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -390,8 +453,14 @@ function TempMailView({ data }) {
   const token = data.token || data.sid_token || data.id || ''
   const provider = data.provider || ''
 
+  const lastCheck = useRef(0)
   const checkInbox = useCallback(async (notify = false) => {
     if (!address) return
+    if (Date.now() - lastCheck.current < 8000) {
+      if (notify) toast('Give it a few seconds before checking again')
+      return
+    }
+    lastCheck.current = Date.now()
     setLoading(true)
     setInboxError('')
     try {
@@ -410,15 +479,8 @@ function TempMailView({ data }) {
     }
   }, [address, provider, token])
 
-  useEffect(() => {
-    if (!address) return undefined
-    checkInbox()
-    const timer = window.setInterval(() => checkInbox(), 20000)
-    return () => window.clearInterval(timer)
-  }, [address, checkInbox])
-
-  const inboxData = inbox?.data || inbox
-  const messages = Array.isArray(inboxData) ? inboxData : (inboxData?.messages || inboxData?.emails || inboxData?.inbox || [])
+  // No auto-refresh: every check uses one request from a small monthly allowance.
+  const messages = inbox === null ? [] : resultItems(inbox, ['messages', 'emails', 'inbox', 'mails', 'data', 'result'])
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -426,7 +488,7 @@ function TempMailView({ data }) {
         <div style={{ padding: 18, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)', marginBottom: 4 }}>Your Temp Email</div>
-            <div className="metric" style={{ fontSize: 16, color: 'var(--ink)', wordBreak: 'break-all' }}>{address}</div>
+            <div className="metric" style={{ fontSize: 14, color: 'var(--ink)', overflowWrap: 'anywhere' }}><Address value={address} /></div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-primary" onClick={async () => { await copy(address); toast('Email copied') }}>
@@ -439,6 +501,9 @@ function TempMailView({ data }) {
         </div>
       )}
       {inboxError && <p className="field-note" role="status">{inboxError}</p>}
+      {inbox === null && !loading && !inboxError && (
+        <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>Send an email to this address, then tap Check Inbox. It does not refresh by itself.</p>
+      )}
       {inbox !== null && (
         <div style={{ padding: 16, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13, color: 'var(--muted)' }}>
@@ -449,18 +514,10 @@ function TempMailView({ data }) {
             <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>No emails yet. Send a message to this address and tap Check Inbox.</p>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
-              {messages.map((raw, i) => {
-                const msg = raw && typeof raw === 'object' ? raw : { text: String(raw) }
-                return (
-                  <div key={i} style={{ padding: 14, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
-                    <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
-                    <div style={{ fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
-                  </div>
-                )
-              })}
+              {messages.map((raw, i) => <MessageCard key={i} raw={raw} />)}
             </div>
           )}
+          <RawResponse data={inbox} label="Show raw inbox response" />
         </div>
       )}
     </div>
@@ -546,16 +603,23 @@ function WikiView({ data }) {
 
 
 function TempNumberView({ data }) {
-  const numbersData = data?.data && typeof data.data === 'object' && !Array.isArray(data.data) ? data.data : data
-  const nums = Array.isArray(numbersData) ? numbersData : (numbersData?.numbers || numbersData?.items || (Array.isArray(numbersData?.data) ? numbersData.data : []))
+  const nums = resultItems(data, ['numbers', 'items', 'list', 'results', 'data', 'result'], { strings: true })
   const [active, setActive] = useState(null)
   const [inbox, setInbox] = useState(null)
   const [loading, setLoading] = useState(false)
   const [inboxError, setInboxError] = useState('')
+  const lastCheck = useRef(0)
 
-  const numberOf = (n) => typeof n === 'string' ? n : (n.number || n.phone || n.value || n.msisdn || '')
+  const numberOf = (n) => (typeof n === 'string' || typeof n === 'number' ? String(n) : pickText(n, ['number', 'phone', 'phoneNumber', 'phone_number', 'msisdn', 'num', 'tel', 'value', 'id']))
+  const countryOf = (n) => (typeof n === 'object' ? pickText(n, ['country', 'country_name', 'countryName', 'region', 'location', 'flag']) : '')
+
   const loadMessages = useCallback(async (num, notify = false) => {
     if (!num) return
+    if (Date.now() - lastCheck.current < 8000) {
+      if (notify) toast('Give it a few seconds before refreshing again')
+      return
+    }
+    lastCheck.current = Date.now()
     setLoading(true)
     setInboxError('')
     try {
@@ -572,34 +636,28 @@ function TempNumberView({ data }) {
     }
   }, [])
 
-  const checkMessages = (n) => {
-    const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
-    if (num === active) loadMessages(num, true)
-    else setActive(num)
+  // Opening a number is a deliberate tap. Nothing refreshes by itself, to protect the monthly allowance.
+  const openNumber = (n) => {
+    const num = numberOf(n)
+    if (!num) return
+    if (num === active) return loadMessages(num, true)
+    lastCheck.current = 0
+    setActive(num)
+    setInbox(null)
+    loadMessages(num)
   }
 
-  useEffect(() => {
-    if (nums.length && !active) setActive(numberOf(nums[0]))
-  }, [data])
-
-  useEffect(() => {
-    if (!active) return undefined
-    loadMessages(active)
-    const timer = window.setInterval(() => loadMessages(active), 20000)
-    return () => window.clearInterval(timer)
-  }, [active, loadMessages])
-
-  const inboxData = inbox?.data || inbox
-  const messages = Array.isArray(inboxData) ? inboxData : (inboxData?.messages || inboxData?.sms || inboxData?.inbox || [])
+  const messages = inbox === null ? [] : resultItems(inbox, ['messages', 'sms', 'inbox', 'data', 'result', 'results'])
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
+      {nums.length === 0 && <p style={{ color: 'var(--muted)' }}>No numbers were returned right now. Try again in a few minutes.</p>}
       {active && (
         <div style={{ padding: 16, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'grid', gap: 10 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)' }}>Active SMS Inbox</div>
-              <div className="metric" style={{ fontSize: 17, color: 'var(--ink)' }}>{active}</div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)' }}>SMS inbox</div>
+              <div className="metric" style={{ fontSize: 17, color: 'var(--ink)', overflowWrap: 'anywhere' }}>{active}</div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn btn-primary" onClick={async () => { await copy(active); toast('Number copied') }}>
@@ -610,29 +668,25 @@ function TempNumberView({ data }) {
               </button>
             </div>
           </div>
-          {messages.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--muted)' }}>No SMS yet for this number. Send a code and tap Refresh SMS.</p>
-          ) : (
+          {inboxError && <p className="field-note" role="status">{inboxError}</p>}
+          {inbox !== null && messages.length === 0 && !inboxError && (
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>No SMS yet for this number. Send a code, then tap Refresh SMS.</p>
+          )}
+          {messages.length > 0 && (
             <div style={{ display: 'grid', gap: 8 }}>
-              {messages.map((raw, i) => {
-                const m = raw && typeof raw === 'object' ? raw : { text: String(raw) }
-                return (
-                  <div key={i} style={{ padding: 12, borderRadius: 10, background: 'var(--panel)', border: '1px solid var(--line)' }}>
-                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
-                    <div style={{ fontSize: 14, color: 'var(--ink)', marginTop: 4 }}>{m.text || m.body || m.message || String(raw)}</div>
-                  </div>
-                )
-              })}
+              {messages.map((raw, i) => <MessageCard key={i} raw={raw} />)}
             </div>
           )}
+          {inbox !== null && <RawResponse data={inbox} label="Show raw SMS response" />}
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: 10 }}>
         {nums.map((n, i) => {
-          const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
-          const country = typeof n === 'object' ? (n.country || n.region || '') : ''
+          const num = numberOf(n)
+          const country = countryOf(n)
+          if (!num) return null
           return (
-            <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left', borderColor: active === num ? 'var(--ink)' : undefined }} onClick={() => checkMessages(n)}>
+            <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left', borderColor: active === num ? 'var(--ink)' : undefined }} onClick={() => openNumber(n)}>
               <span className="ico"><RiSmartphoneLine /></span>
               <b className="metric">{num}</b>
               {country && <span>{country}</span>}
@@ -664,15 +718,23 @@ function Web2ApkView({ data }) {
   )
 }
 
-function resultItems(data, keys) {
-  const sources = [data, data?.data, data?.result]
-  for (const source of sources) {
-    if (Array.isArray(source)) return source
-    for (const key of keys) {
-      if (Array.isArray(source?.[key])) return source[key]
+export function resultItems(data, keys = [], { strings = false } = {}) {
+  if (Array.isArray(data)) return data
+  const wanted = new Set(keys)
+  const usable = (arr) => arr.length > 0 && arr.some((x) => (x && typeof x === 'object') || (strings && typeof x === 'string'))
+  const queue = [{ v: data, d: 0 }]
+  let fallback = null
+  while (queue.length) {
+    const { v, d } = queue.shift()
+    if (!v || typeof v !== 'object' || d > 4) continue
+    for (const [k, val] of Object.entries(v)) if (wanted.has(k) && Array.isArray(val)) return val
+    for (const val of Object.values(v)) {
+      if (Array.isArray(val)) {
+        if (!fallback && usable(val)) fallback = val
+      } else if (val && typeof val === 'object') queue.push({ v: val, d: d + 1 })
     }
   }
-  return []
+  return fallback || []
 }
 
 function GetModApkView({ data }) {
@@ -1310,13 +1372,14 @@ export default function ResultView({ tool, data }) {
     if (mailData.address || mailData.email || mailData.mail) return <TempMailView data={mailData} />
   }
 
-  if (tool.slug === 'tempnumber') return <TempNumberView data={payload} />
+  const withRaw = (el) => <div style={{ display: 'grid', gap: 12 }}>{el}<RawResponse data={payload} /></div>
+  if (tool.slug === 'tempnumber') return withRaw(<TempNumberView data={payload} />)
   if (tool.slug === 'gofile') return <GofileView data={payload} />
 
   if (tool.slug === 'web2apk') return <Web2ApkView data={payload} />
   if (tool.slug === 'getmodapk') return <GetModApkView data={payload} />
-  if (tool.slug === 'moviebox') return <MovieBoxView data={payload} />
-  if (['football', 'basketball', 'cricket'].includes(tool.slug)) return <LiveStreamsView data={payload} />
+  if (tool.slug === 'moviebox') return withRaw(<MovieBoxView data={payload} />)
+  if (['football', 'basketball', 'cricket'].includes(tool.slug)) return withRaw(<LiveStreamsView data={payload} />)
   if (['sports'].includes(tool.slug)) {
     const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])
     if (Array.isArray(matches) && matches.length > 0) {

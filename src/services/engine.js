@@ -24,7 +24,8 @@ const FRIENDLY = {
   rate_limited: 'Rate limit reached, try again in a moment.',
   not_found: 'Nothing found for that input.',
   invalid_url: "That link doesn't look right.",
-  timeout: 'The source took too long. Try again.'
+  timeout: 'The source took too long. Try again.',
+  quota: 'This tool has reached its usage limit for now. Try again later.'
 }
 
 function responseError(status, json, html) {

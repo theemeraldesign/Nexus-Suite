@@ -243,3 +243,15 @@ kbd { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* messages (email and SMS) and the raw response viewer */
+.msg { padding: 14px; border-radius: 12px; background: #fff; border: 1px solid var(--line); min-width: 0; }
+.msg-sub { font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.msg-meta { font-size: 12.5px; color: var(--muted); margin: 3px 0 8px; overflow-wrap: anywhere; }
+.msg-body { font-size: 14px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.raw summary { font-size: 13px; color: var(--muted); cursor: pointer; padding: 6px 0; }
+.raw pre { margin-top: 6px; padding: 12px; border-radius: 12px; background: var(--panel); font-size: 12px; line-height: 1.5; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kv { display: grid; gap: 6px; margin-top: 6px; }
+.kv > div { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 10px; font-size: 12.5px; }
+.kv dt { color: var(--muted); }
+.kv dd { color: var(--ink); overflow-wrap: anywhere; }
