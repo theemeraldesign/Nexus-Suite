@@ -7,10 +7,6 @@ import ResultView from '../components/ResultView.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import ToolRows from '../components/ToolRows.jsx'
 
-const CHANNEL_REACT_DEFAULTS = {
-  url: 'https://whatsapp.com/channel/0029VbBy7DlGZNCnNNoB0Q12/1',
-  emoji: '🔥'
-}
 const REACTION_CHOICES = ['😂', '🌚', '👌', '💔', '🤗', '🔥', '❤️', '👏', '😍', '😮']
 
 function splitGraphemes(value) {
@@ -84,10 +80,7 @@ function EmojiPicker({ id, value, onChange }) {
 }
 
 function initialValuesFor(tool, values) {
-  return {
-    ...(tool.slug === 'channelreact' ? CHANNEL_REACT_DEFAULTS : {}),
-    ...(values || {})
-  }
+  return values || {}
 }
 
 export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
@@ -130,6 +123,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
       const params = tool.slug === 'channelreact' ? { ...values, version: '2' } : values
       const res = await execute(tool, params)
       if (tool.slug === 'channelreact') {
+        setValues({ url: '', emoji: '' })
         setResult(null)
         setComplete(true)
       } else {
@@ -168,7 +162,7 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
               <div className="field" key={f.k}>
                 <label htmlFor={id}>{f.label}{!f.req && <span className="opt"> optional</span>}</label>
                 {tool.slug === 'channelreact' && f.k === 'emoji' ? (
-                  <EmojiPicker id={id} value={values[f.k] || ''} onChange={(val) => set(f.k, val)} />
+                  <EmojiPicker key={complete ? 'completed' : 'editing'} id={id} value={values[f.k] || ''} onChange={(val) => set(f.k, val)} />
                 ) : f.ph?.includes('|') ? (
                   <CustomSelect id={id} value={values[f.k] || ''} options={f.ph.split('|').map((o) => o.trim())} placeholder={`Choose ${f.label.toLowerCase()}`} onChange={(val) => set(f.k, val)} />
                 ) : f.k === 'file' ? (
