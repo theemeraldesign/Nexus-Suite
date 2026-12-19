@@ -3,18 +3,77 @@ import { TOOLS } from '../../src/data/tools.js'
 
 const UPSTREAM = 'https://api.pakidev.com/v1'
 const BLOCKED = new Set(['curl'])
-const EXTRA_ALLOWED = new Set(['tempmail/inbox', 'tempnumber/messages', 'randomknowledge', 'removebg', 'gofile', 'bible'])
+const EXTRA_ALLOWED = new Set([
+  'tempmail/inbox', 'tempmail/create', 'tempmail/david-inbox', 'tempnumber/messages',
+  'tempnumber/hs3x/numbers', 'api/socialboost/wamessagereact',
+  'api/tiktok/boost', 'api/tiktok/boost2', 'api/instagram/boost', 'api/instagram/boost2',
+  'livesport/streams', 'movie/moviebox/download', 'apk/getmod', 'getmodsapk/search',
+  'randomknowledge', 'removebg', 'gofile', 'bible'
+])
+const DAVID_ENDPOINTS = new Map([
+  ['tempmail/create', 'tempmail/create'],
+  ['tempmail/david-inbox', 'tempmail/inbox'],
+  ['tempnumber/messages', 'tempnumber/hs3x/inbox'],
+  ['tempnumber/hs3x/numbers', 'tempnumber/hs3x/numbers'],
+  ['api/socialboost/wamessagereact', 'api/socialboost/wamessagereact'],
+  ['api/tiktok/boost', 'api/tiktok/boost'],
+  ['api/tiktok/boost2', 'api/tiktok/boost2'],
+  ['api/instagram/boost', 'api/instagram/boost'],
+  ['api/instagram/boost2', 'api/instagram/boost2'],
+  ['livesport/streams', 'livesport/streams'],
+  ['movie/moviebox/download', 'movie/moviebox/download'],
+  ['apk/getmod', 'apk/getmod']
+])
+const HEAVSTAL_ENDPOINT = 'https://heavstal.com.ng/api/v1/tools/web2apk'
 const hits = new Map()
 const fail = (status, code, message) => Response.json({ ok: false, error: { code, message } }, { status })
+const decodeHtml = (value) => String(value || '')
+  .replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"')
+  .replace(/&#0*39;|&apos;/g, "'")
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+const plainText = (value) => decodeHtml(String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())
+const htmlAttr = (tag, name) => tag?.match(new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i'))?.[2] || ''
+
+function parseGetModsSearch(html) {
+  const blocks = html.match(/<[^>]+class=["'][^"']*\bpost-item\b[^"']*["'][^>]*>[\s\S]*?(?=<[^>]+class=["'][^"']*\bpost-item\b|$)/gi) || []
+  return blocks.map((block) => {
+    const content = block.match(/<[^>]+class=["'][^"']*\bpost-content\b[^"']*["'][^>]*>([\s\S]*)/i)?.[1] || block
+    const heading = content.match(/<h3\b[^>]*>[\s\S]*?<a\b([^>]*)>([\s\S]*?)<\/a>[\s\S]*?<\/h3>/i)
+    const href = htmlAttr(`<a ${heading?.[1] || ''}>`, 'href')
+    const imageTag = content.match(/<img\b[^>]*>/i)?.[0] || ''
+    const labels = content.match(/<[^>]+class=["'][^"']*\blabel\b[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)
+    const paragraphs = [...content.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    const listItems = [...content.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((item) => plainText(item[1]))
+    const version = listItems[1] || ''
+    const size = listItems[2] || ''
+    return {
+      title: plainText(heading?.[2]),
+      url: decodeHtml(href),
+      image: decodeHtml(htmlAttr(imageTag, 'src') || htmlAttr(imageTag, 'data-src')),
+      label: plainText(labels?.[1]),
+      category: plainText(paragraphs[0]?.[1]),
+      version,
+      size
+    }
+  }).filter((item) => item.title && /^https?:\/\//i.test(item.url)).slice(0, 40)
+}
 
 export async function onRequest({ request, env, params }) {
   const rawSlug = Array.isArray(params.slug) ? params.slug.join('/') : params.slug
   const tool = TOOLS.find((t) => t.slug === rawSlug)
   const upstreamSlug = tool?.endpoint || rawSlug
   const isExtra = EXTRA_ALLOWED.has(rawSlug)
+  const providerSlug = tool?.endpoint || rawSlug
 
   if ((!tool && !isExtra) || BLOCKED.has(rawSlug)) {
     return fail(404, 'unavailable', 'This tool is not available.')
+  }
+  if (tool?.provider === 'david' && !DAVID_ENDPOINTS.has(providerSlug)) {
+    return fail(404, 'unavailable', 'This provider endpoint is not available.')
   }
 
   const origin = request.headers.get('Origin')
@@ -28,6 +87,209 @@ export async function onRequest({ request, env, params }) {
   if (recent.length >= 25) return fail(429, 'rate_limited', 'Too many requests.')
   if (hits.size > 5000) hits.clear()
   hits.set(ip, [...recent, now])
+
+  if (rawSlug === 'getmodsapk/search') {
+    if (request.method !== 'GET') return fail(405, 'method', 'This search requires a GET request.')
+    const url = new URL(request.url)
+    const query = (url.searchParams.get('q') || '').trim()
+    const page = Number(url.searchParams.get('page') || 1)
+    if (query.length < 2 || query.length > 80) return fail(400, 'invalid_input', 'Enter an app name between 2 and 80 characters.')
+    if (!Number.isInteger(page) || page < 1 || page > 50) return fail(400, 'invalid_input', 'Choose a page from 1 to 50.')
+    try {
+      const searchUrl = new URL(`https://getmodsapk.com/search/${encodeURIComponent(query)}`)
+      if (page > 1) searchUrl.searchParams.set('page', String(page))
+      const res = await fetch(searchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; NexusSuite/1.0)',
+          'Accept': 'text/html'
+        },
+        signal: AbortSignal.timeout(30000)
+      })
+      if (!res.ok) return fail(res.status, 'search_error', `App search failed (${res.status}).`)
+      const html = await res.text()
+      if (html.length > 1500000) return fail(502, 'invalid_response', 'The app catalogue response was too large.')
+      const results = parseGetModsSearch(html)
+      return Response.json({ ok: true, data: { query, page, results } }, { headers: { 'Cache-Control': 'no-store' } })
+    } catch (err) {
+      return fail(504, 'timeout', err?.name === 'TimeoutError' ? 'App search took too long.' : 'The app catalogue could not be reached.')
+    }
+  }
+
+  if (tool?.provider === 'david' || DAVID_ENDPOINTS.has(rawSlug)) {
+    if (!env.DAVID_CYRIL_API_KEY) {
+      return fail(503, 'not_configured', 'Add DAVID_CYRIL_API_KEY in Cloudflare Pages environment variables.')
+    }
+
+    const endpointKey = tool?.provider === 'david' ? providerSlug : rawSlug
+    const endpoint = DAVID_ENDPOINTS.get(endpointKey)
+    const isPost = request.method === 'POST'
+    if (endpoint === 'api/socialboost/wamessagereact') {
+      if (!isPost) return fail(405, 'method', 'This tool requires a POST request.')
+    } else if (endpoint.startsWith('api/tiktok/') || endpoint.startsWith('api/instagram/')) {
+      if (isPost) return fail(405, 'method', 'This tool requires a GET request.')
+    } else if (isPost) {
+      return fail(405, 'method', 'This tool requires a GET request.')
+    }
+
+    let body
+    if (isPost) {
+      body = await request.text()
+      if (body.length > 100000) return fail(413, 'too_large', 'That input is too large.')
+      if (endpoint === 'api/socialboost/wamessagereact') {
+        let input
+        try { input = JSON.parse(body || '{}') } catch {
+          return fail(400, 'invalid_input', 'Provide valid reaction details.')
+        }
+        const link = input.link || input.url || ''
+        const emojis = Array.isArray(input.emojis) ? input.emojis : []
+        const targetBots = Number(input.targetBots)
+        let validLink = false
+        try {
+          const parsed = new URL(link)
+          validLink = ['whatsapp.com', 'www.whatsapp.com'].includes(parsed.hostname) && parsed.protocol === 'https:'
+        } catch {}
+        if (!validLink || emojis.length === 0 || emojis.length > 15 || emojis.some((emoji) => typeof emoji !== 'string' || !emoji) || !Number.isInteger(targetBots) || targetBots < 1 || targetBots > 500) {
+          return fail(400, 'invalid_input', 'Provide a channel post URL, reactions and a target from 1 to 500.')
+        }
+        body = JSON.stringify({ link, emojis, targetBots })
+      }
+    }
+
+    const query = new URL(request.url).search
+    if (endpoint.startsWith('api/tiktok/') || endpoint.startsWith('api/instagram/')) {
+      const params = new URLSearchParams(query)
+      const url = params.get('url') || ''
+      const type = params.get('type') || ''
+      const allowedHost = endpoint.startsWith('api/tiktok/') ? /(^|\.)tiktok\.com$/i : /(^|\.)instagram\.com$/i
+      let validUrl = false
+      try {
+        const parsed = new URL(url)
+        validUrl = parsed.protocol === 'https:' && allowedHost.test(parsed.hostname)
+      } catch {}
+      if (!validUrl || !['views', 'likes', 'followers'].includes(type)) {
+        return fail(400, 'invalid_input', 'Choose a supported boost type and a matching public platform URL.')
+      }
+    }
+    if (endpoint === 'livesport/streams') {
+      const type = new URLSearchParams(query).get('type') || ''
+      if (!['football', 'basketball', 'cricket'].includes(type)) {
+        return fail(400, 'invalid_input', 'Choose football, basketball or cricket.')
+      }
+    }
+    if (endpoint === 'movie/moviebox/download') {
+      const params = new URLSearchParams(query)
+      const id = params.get('id') || ''
+      const title = params.get('q') || ''
+      const type = params.get('type') || ''
+      if ((!id && title.trim().length < 2) || !['1', '2'].includes(type)) {
+        return fail(400, 'invalid_input', 'Provide a movie or series title/ID and choose its content type.')
+      }
+      for (const key of ['se', 'ep']) {
+        const value = params.get(key)
+        if (value && (!/^\d+$/.test(value) || Number(value) < 1)) {
+          return fail(400, 'invalid_input', `${key === 'se' ? 'Season' : 'Episode'} must be a positive number.`)
+        }
+      }
+    }
+    if (endpoint === 'apk/getmod') {
+      const url = new URL(request.url).searchParams.get('url') || ''
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol !== 'https:' || !['getmodsapk.com', 'www.getmodsapk.com'].includes(parsed.hostname)) throw new Error()
+      } catch {
+        return fail(400, 'invalid_input', 'Choose an app result from the catalogue first.')
+      }
+    }
+    if (endpoint === 'tempmail/create') {
+      const type = new URLSearchParams(query).get('type') || ''
+      if (!['gmail', 'outlook', 'hotmail', 'edu', 'random'].includes(type)) {
+        return fail(400, 'invalid_input', 'Choose a supported mailbox provider.')
+      }
+    }
+    try {
+      const res = await fetch(`https://apis.davidcyril.name.ng/${endpoint}${query}`, {
+        method: request.method,
+        headers: {
+          'x-api-key': env.DAVID_CYRIL_API_KEY,
+          'Accept': 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {})
+        },
+        body,
+        signal: AbortSignal.timeout(90000)
+      })
+      const contentType = (res.headers.get('Content-Type') || '').toLowerCase()
+      const text = await res.text()
+      let data = null
+      try { data = JSON.parse(text) } catch {}
+      if (!res.ok || data?.success === false || data?.status === 'error') {
+        const message = data?.error?.message || data?.error || data?.message || `David Cyril API error (${res.status}).`
+        return fail(res.status || 502, 'provider_error', typeof message === 'string' ? message.slice(0, 180) : 'The provider could not complete this request.')
+      }
+      if (!data && contentType.includes('text/html')) {
+        return fail(502, 'provider_error', 'The provider returned an unexpected webpage.')
+      }
+      if (endpoint === 'tempmail/create') {
+        const result = data?.data || data?.result || data
+        const email = result?.email || result?.address || result?.mail || ''
+        if (!email) return fail(502, 'invalid_response', 'The mailbox provider did not return an email address.')
+        return Response.json({ ok: true, data: { email, provider: 'david', token: result?.token || result?.id || '' } }, {
+          headers: { 'Cache-Control': 'no-store' }
+        })
+      }
+      return new Response(data ? JSON.stringify(data) : JSON.stringify({ ok: true, result: text.slice(0, 8000) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      })
+    } catch (err) {
+      return fail(504, 'timeout', err?.name === 'TimeoutError' ? 'The provider took too long.' : 'The provider could not be reached.')
+    }
+  }
+
+  if (tool?.provider === 'heavstal') {
+    if (!env.HEAVSTAL_API_KEY) {
+      return fail(503, 'not_configured', 'Add HEAVSTAL_API_KEY in Cloudflare Pages environment variables.')
+    }
+    if (request.method !== 'POST') return fail(405, 'method', 'This tool requires a POST request.')
+
+    const input = await request.json().catch(() => null)
+    if (!input || typeof input !== 'object') return fail(400, 'invalid_input', 'Provide valid app details.')
+    for (const key of ['website_url', 'icon_url']) {
+      try {
+        const url = new URL(input[key])
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
+      } catch {
+        return fail(400, 'invalid_input', `${key === 'website_url' ? 'Website URL' : 'Icon URL'} must be a valid HTTP or HTTPS URL.`)
+      }
+    }
+    if (typeof input.app_name !== 'string' || !input.app_name.trim()) {
+      return fail(400, 'invalid_input', 'App name is required.')
+    }
+    if (input.version_code !== undefined && (!Number.isInteger(Number(input.version_code)) || Number(input.version_code) < 1)) {
+      return fail(400, 'invalid_input', 'Version code must be a positive whole number.')
+    }
+
+    try {
+      const res = await fetch(HEAVSTAL_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'x-api-key': env.HEAVSTAL_API_KEY,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(90000)
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || data?.status === 'error' || data?.success === false) {
+        const message = data?.error || data?.details || data?.message || `Web2APK error (${res.status}).`
+        return fail(res.status || 502, 'provider_error', typeof message === 'string' ? message.slice(0, 180) : 'APK generation failed.')
+      }
+      if (!data) return fail(502, 'invalid_response', 'The APK service returned an unexpected response.')
+      return Response.json({ ok: true, data: data?.data || data }, { headers: { 'Cache-Control': 'no-store' } })
+    } catch (err) {
+      return fail(504, 'timeout', err?.name === 'TimeoutError' ? 'APK generation took too long. Try again.' : 'The APK service could not be reached.')
+    }
+  }
 
   // --- SocialKit YouTube Video Download API ---
   if (rawSlug === 'youtube') {

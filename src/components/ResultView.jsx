@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   RiDownloadLine, RiFileCopyLine, RiExternalLinkLine,
   RiPlayCircleFill, RiVolumeUpLine, RiFileTextLine,
@@ -225,7 +225,7 @@ function ShortenView({ data }) {
           </a>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
         {data.code && (
           <div style={{ padding: 12, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
             <div style={{ fontSize: 10.5, color: 'var(--muted)', textTransform: 'uppercase' }}>Code</div>
@@ -267,7 +267,7 @@ function CryptoView({ data }) {
   }
   const cleanLabel = (lbl) => lbl.replace(/^PRICES\s+/i, '').replace(/\s+MARKET CAP/i, ' Mkt Cap').replace(/\s+24H CHANGE/i, ' 24h')
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
       {rows.map((r, i) => (
         <div key={i} style={{ padding: 14, borderRadius: 14, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', minWidth: 0, overflow: 'hidden' }}>
           <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -354,7 +354,7 @@ function FancyTextView({ data }) {
 
 function SportsView({ items }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 12 }}>
       {items.map((m, i) => {
         const home = m.home || m.homeTeam || m.team1 || m.teams?.home?.name || ''
         const away = m.away || m.awayTeam || m.team2 || m.teams?.away?.name || ''
@@ -384,26 +384,41 @@ function SportsView({ items }) {
 function TempMailView({ data }) {
   const [inbox, setInbox] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [inboxError, setInboxError] = useState('')
 
   const address = data.address || data.email || data.mail || ''
   const token = data.token || data.sid_token || data.id || ''
+  const provider = data.provider || ''
 
-  const checkInbox = async () => {
+  const checkInbox = useCallback(async (notify = false) => {
     if (!address) return
     setLoading(true)
+    setInboxError('')
     try {
-      const tool = bySlug('tempmail/inbox')
-      const res = await execute(tool, { address, token })
+      const baseTool = bySlug('tempmail/inbox')
+      const tool = provider === 'david'
+        ? { ...baseTool, endpoint: 'tempmail/david-inbox', provider: 'david' }
+        : baseTool
+      const res = await execute(tool, provider === 'david' ? { email: address } : { address, token })
       setInbox(res.data)
-      toast('Inbox refreshed')
+      if (notify) toast('Inbox refreshed')
     } catch (err) {
-      toast(err.message || 'Could not fetch inbox', 'bad')
+      setInboxError(err.message || 'Could not fetch inbox.')
+      if (notify) toast(err.message || 'Could not fetch inbox', 'bad')
     } finally {
       setLoading(false)
     }
-  }
+  }, [address, provider, token])
 
-  const messages = Array.isArray(inbox) ? inbox : (inbox?.messages || inbox?.emails || inbox?.inbox || [])
+  useEffect(() => {
+    if (!address) return undefined
+    checkInbox()
+    const timer = window.setInterval(() => checkInbox(), 20000)
+    return () => window.clearInterval(timer)
+  }, [address, checkInbox])
+
+  const inboxData = inbox?.data || inbox
+  const messages = Array.isArray(inboxData) ? inboxData : (inboxData?.messages || inboxData?.emails || inboxData?.inbox || [])
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -417,28 +432,33 @@ function TempMailView({ data }) {
             <button className="btn btn-primary" onClick={async () => { await copy(address); toast('Email copied') }}>
               <RiFileCopyLine /> Copy
             </button>
-            <button className="btn btn-ghost" onClick={checkInbox} disabled={loading}>
+            <button className="btn btn-ghost" onClick={() => checkInbox(true)} disabled={loading}>
               <RiRefreshLine style={loading ? { animation: 'bezel 1s linear infinite' } : {}} /> {loading ? 'Checking…' : 'Check Inbox'}
             </button>
           </div>
         </div>
       )}
+      {inboxError && <p className="field-note" role="status">{inboxError}</p>}
       {inbox !== null && (
         <div style={{ padding: 16, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13, color: 'var(--muted)' }}>
             <RiMailOpenLine style={{ color: 'var(--ink)' }} /> Inbox ({messages.length})
           </div>
+          {inboxError && <p className="field-note" role="status">{inboxError}</p>}
           {messages.length === 0 ? (
             <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>No emails yet. Send a message to this address and tap Check Inbox.</p>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
-              {messages.map((msg, i) => (
-                <div key={i} style={{ padding: 14, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
-                  <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
-                  <div style={{ fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
-                </div>
-              ))}
+              {messages.map((raw, i) => {
+                const msg = raw && typeof raw === 'object' ? raw : { text: String(raw) }
+                return (
+                  <div key={i} style={{ padding: 14, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
+                    <div style={{ fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
@@ -451,7 +471,7 @@ function TempMailView({ data }) {
 function BooksView({ data }) {
   const list = Array.isArray(data) ? data : (data.books || data.docs || data.results || data.items || [data])
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 14 }}>
       {list.slice(0, 12).map((b, i) => {
         const title = b.title || b.name || 'Untitled'
         const author = Array.isArray(b.author_name) ? b.author_name.join(', ') : (b.author || b.authors?.join?.(', ') || '')
@@ -526,28 +546,51 @@ function WikiView({ data }) {
 
 
 function TempNumberView({ data }) {
-  const nums = Array.isArray(data) ? data : (data.numbers || data.items || data.data || [])
+  const numbersData = data?.data && typeof data.data === 'object' && !Array.isArray(data.data) ? data.data : data
+  const nums = Array.isArray(numbersData) ? numbersData : (numbersData?.numbers || numbersData?.items || (Array.isArray(numbersData?.data) ? numbersData.data : []))
   const [active, setActive] = useState(null)
   const [inbox, setInbox] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [inboxError, setInboxError] = useState('')
 
-  const checkMessages = async (n) => {
-    const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
-    setActive(num)
+  const numberOf = (n) => typeof n === 'string' ? n : (n.number || n.phone || n.value || n.msisdn || '')
+  const loadMessages = useCallback(async (num, notify = false) => {
+    if (!num) return
     setLoading(true)
+    setInboxError('')
     try {
-      const tool = bySlug('tempnumber/messages') || bySlug('tempnumber')
-      const res = await execute(tool, { number: num, phone: num })
+      const baseTool = bySlug('tempnumber')
+      const tool = { ...baseTool, endpoint: 'tempnumber/messages', provider: 'david' }
+      const res = await execute(tool, { number: num })
       setInbox(res.data)
-      toast('Messages refreshed')
+      if (notify) toast('Messages refreshed')
     } catch (err) {
-      toast(err.message || 'Could not load SMS inbox', 'bad')
+      setInboxError(err.message || 'Could not load SMS inbox.')
+      if (notify) toast(err.message || 'Could not load SMS inbox', 'bad')
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  const checkMessages = (n) => {
+    const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
+    if (num === active) loadMessages(num, true)
+    else setActive(num)
   }
 
-  const messages = Array.isArray(inbox) ? inbox : (inbox?.messages || inbox?.sms || inbox?.inbox || [])
+  useEffect(() => {
+    if (nums.length && !active) setActive(numberOf(nums[0]))
+  }, [data])
+
+  useEffect(() => {
+    if (!active) return undefined
+    loadMessages(active)
+    const timer = window.setInterval(() => loadMessages(active), 20000)
+    return () => window.clearInterval(timer)
+  }, [active, loadMessages])
+
+  const inboxData = inbox?.data || inbox
+  const messages = Array.isArray(inboxData) ? inboxData : (inboxData?.messages || inboxData?.sms || inboxData?.inbox || [])
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -562,7 +605,7 @@ function TempNumberView({ data }) {
               <button className="btn btn-primary" onClick={async () => { await copy(active); toast('Number copied') }}>
                 <RiFileCopyLine /> Copy
               </button>
-              <button className="btn btn-ghost" onClick={() => checkMessages(active)} disabled={loading}>
+              <button className="btn btn-ghost" onClick={() => loadMessages(active, true)} disabled={loading}>
                 <RiRefreshLine style={loading ? { animation: 'bezel 1s linear infinite' } : {}} /> {loading ? 'Checking…' : 'Refresh SMS'}
               </button>
             </div>
@@ -571,17 +614,20 @@ function TempNumberView({ data }) {
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>No SMS yet for this number. Send a code and tap Refresh SMS.</p>
           ) : (
             <div style={{ display: 'grid', gap: 8 }}>
-              {messages.map((m, i) => (
-                <div key={i} style={{ padding: 12, borderRadius: 10, background: 'var(--panel)', border: '1px solid var(--line)' }}>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
-                  <div style={{ fontSize: 14, color: 'var(--ink)', marginTop: 4 }}>{m.text || m.body || m.message || String(m)}</div>
-                </div>
-              ))}
+              {messages.map((raw, i) => {
+                const m = raw && typeof raw === 'object' ? raw : { text: String(raw) }
+                return (
+                  <div key={i} style={{ padding: 12, borderRadius: 10, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
+                    <div style={{ fontSize: 14, color: 'var(--ink)', marginTop: 4 }}>{m.text || m.body || m.message || String(raw)}</div>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: 10 }}>
         {nums.map((n, i) => {
           const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
           const country = typeof n === 'object' ? (n.country || n.region || '') : ''
@@ -599,6 +645,366 @@ function TempNumberView({ data }) {
   )
 }
 
+function Web2ApkView({ data }) {
+  const apkUrl = data.apk_url || data.apkUrl || data.download_url || data.downloadUrl || ''
+  const appName = data.app_name || data.appName || 'Android app'
+  const file = `${String(appName).trim().replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'app'}.apk`
+  if (!isHttpUrl(apkUrl)) return <p style={{ color: 'var(--muted)' }}>The APK service did not return a download file.</p>
+  return (
+    <div style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)' }}>
+      <div>
+        <h3 style={{ fontSize: 18, color: 'var(--ink)' }}>{appName} is ready</h3>
+        {data.package_name && <div className="metric" style={{ marginTop: 4, color: 'var(--muted)', fontSize: 12 }}>{data.package_name}</div>}
+        {data.version && <div style={{ color: 'var(--muted)', fontSize: 12 }}>Version {data.version}</div>}
+      </div>
+      <button className="btn btn-primary" style={{ width: 'fit-content' }} onClick={() => download(proxyUrl(apkUrl, file), file)}>
+        <RiDownloadLine /> Download APK
+      </button>
+    </div>
+  )
+}
+
+function resultItems(data, keys) {
+  const sources = [data, data?.data, data?.result]
+  for (const source of sources) {
+    if (Array.isArray(source)) return source
+    for (const key of keys) {
+      if (Array.isArray(source?.[key])) return source[key]
+    }
+  }
+  return []
+}
+
+function GetModApkView({ data }) {
+  const [results, setResults] = useState(() => resultItems(data, ['results', 'apps', 'items']))
+  const [remotePage, setRemotePage] = useState(Number(data.page) || 1)
+  const [localPage, setLocalPage] = useState(0)
+  const [selected, setSelected] = useState(null)
+  const [resolved, setResolved] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const query = data.query || ''
+  const pageSize = 10
+  const pageCount = Math.max(1, Math.ceil(results.length / pageSize))
+  const pageItems = results.slice(localPage * pageSize, (localPage + 1) * pageSize)
+
+  useEffect(() => {
+    setResults(resultItems(data, ['results', 'apps', 'items']))
+    setRemotePage(Number(data.page) || 1)
+    setLocalPage(0)
+    setSelected(null)
+    setResolved(null)
+    setError('')
+  }, [data])
+
+  const nextPage = async () => {
+    setError('')
+    if (localPage + 1 < pageCount) {
+      setLocalPage((page) => page + 1)
+      setSelected(null)
+      setResolved(null)
+      return
+    }
+    if (results.length < pageSize) return
+    setBusy(true)
+    try {
+      const res = await execute(bySlug('getmodapk'), { q: query, page: remotePage + 1 })
+      const next = resultItems(res.data, ['results', 'apps', 'items'])
+      if (next.length === 0) {
+        setError('There are no more results for this search.')
+        return
+      }
+      setResults(next)
+      setRemotePage((page) => page + 1)
+      setLocalPage(0)
+      setSelected(null)
+      setResolved(null)
+    } catch (err) {
+      setError(err.message || 'Could not load the next page.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const chooseApp = async (item) => {
+    setSelected(item)
+    setResolved(null)
+    setError('')
+    const appUrl = item.url || item.link || item.page_url || ''
+    if (!isHttpUrl(appUrl)) {
+      setError('This result did not include a valid app page.')
+      return
+    }
+    setBusy(true)
+    try {
+      const resolver = { ...bySlug('getmodapk'), endpoint: 'apk/getmod', provider: 'david' }
+      const res = await execute(resolver, { url: appUrl })
+      setResolved(res.data?.data?.data || res.data?.data || res.data)
+    } catch (err) {
+      setError(err.message || 'Could not load app details.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const apkUrl = resolved && (resolved.apk_url || resolved.apkUrl || resolved.download_url || resolved.downloadUrl || resolved.download_link || resolved.downloadLink || resolved.direct || resolved.link || resolved.url || resolved.result)
+  const title = selected?.title || selected?.name || resolved?.title || resolved?.name || 'App download'
+  const file = `${String(title).replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'app'}.apk`
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div style={{ color: 'var(--muted)', fontSize: 13 }}>Apps matching <strong style={{ color: 'var(--ink)' }}>{query}</strong></div>
+      {pageItems.length === 0 ? <p style={{ color: 'var(--muted)' }}>No matching apps were found.</p> : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
+          {pageItems.map((item, index) => {
+            const name = item.title || item.name || `App ${index + 1}`
+            const image = item.image || item.icon || item.thumbnail || ''
+            return (
+              <article key={item.url || `${name}-${index}`} style={{ display: 'flex', gap: 12, padding: 13, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                {isHttpUrl(image) && <img src={proxyUrl(image)} alt="" loading="lazy" style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 11, flex: 'none' }} />}
+                <div style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
+                  <strong style={{ color: 'var(--ink)', lineHeight: 1.3 }}>{name}</strong>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>{[item.version, item.size, item.category].filter(Boolean).join(' · ')}</span>
+                  <button className="btn btn-ghost" style={{ height: 38, marginTop: 4 }} onClick={() => chooseApp(item)} disabled={busy}>Select app</button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+      {results.length >= pageSize && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <button className="btn btn-ghost" disabled={localPage === 0 && remotePage === 1 || busy} onClick={async () => {
+            if (localPage > 0) setLocalPage((page) => page - 1)
+            else if (remotePage > 1) {
+              setBusy(true)
+              setError('')
+              try {
+                const res = await execute(bySlug('getmodapk'), { q: query, page: remotePage - 1 })
+                setResults(resultItems(res.data, ['results', 'apps', 'items']))
+                setRemotePage((page) => page - 1)
+                setLocalPage(0)
+                setSelected(null)
+                setResolved(null)
+              } catch (err) {
+                setError(err.message || 'Could not load the previous page.')
+              } finally {
+                setBusy(false)
+              }
+            }
+          }}>Previous</button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {Array.from({ length: pageCount }, (_, index) => (
+              <button key={index} type="button" className="pill" aria-pressed={localPage === index} onClick={() => { setLocalPage(index); setSelected(null); setResolved(null) }}>{index + 1}</button>
+            ))}
+          </div>
+          <span className="metric" style={{ color: 'var(--muted)' }}>Batch {remotePage}</span>
+          <button className="btn btn-ghost" disabled={busy} onClick={nextPage}>Next</button>
+        </div>
+      )}
+      {selected && (
+        <section style={{ display: 'grid', gap: 8, padding: 16, borderRadius: 14, border: '1px solid var(--line)', background: '#fff' }}>
+          <h3 style={{ color: 'var(--ink)', fontSize: 18 }}>{title}</h3>
+          {selected.label && <span className="tag">{selected.label}</span>}
+          {selected.category && <p style={{ color: 'var(--muted)', fontSize: 13 }}>{selected.category}</p>}
+          {resolved?.description && <p style={{ color: 'var(--text)', fontSize: 13 }}>{resolved.description}</p>}
+          {busy && <p className="field-note">Loading app details…</p>}
+          {isHttpUrl(apkUrl) && (
+            <button className="btn btn-primary" style={{ width: 'fit-content' }} onClick={() => download(proxyUrl(apkUrl, file), file)}>
+              <RiDownloadLine /> Download APK
+            </button>
+          )}
+        </section>
+      )}
+      {error && <p className="field-note" role="status">{error}</p>}
+    </div>
+  )
+}
+
+function MovieBoxView({ data }) {
+  const [selected, setSelected] = useState(null)
+  const [details, setDetails] = useState(null)
+  const [season, setSeason] = useState('')
+  const [episode, setEpisode] = useState('')
+  const [media, setMedia] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const items = resultItems(data, ['results', 'movies', 'series', 'items'])
+  const seasons = resultItems(details, ['seasons'])
+  const selectedSeason = seasons.find((item) => String(item.season || item.number || item.id) === String(season))
+  const episodes = resultItems(selectedSeason || details, ['episodes'])
+  const titleOf = (item) => item?.title || item?.name || item?.movie_name || item?.series_name || 'Untitled'
+  const posterOf = (item) => item?.poster || item?.poster_url || item?.posterUrl || item?.cover || item?.image || item?.thumbnail || ''
+
+  const callMovieBox = async (item, extra = {}) => {
+    setBusy(true)
+    setError('')
+    try {
+      const itemType = String(item.type || item.content_type || item.contentType || '').toLowerCase()
+      const type = /series|tv|show/.test(itemType) ? '2' : /movie|film/.test(itemType) ? '1' : String(data.type || '1')
+      const id = item.id || item.movie_id || item.movieId || item.series_id || item.seriesId
+      const res = await execute(bySlug('moviebox'), { ...(id ? { id } : { q: titleOf(item) }), type, ...extra })
+      return res.data?.data || res.data
+    } catch (err) {
+      setError(err.message || 'MovieBox could not load that title.')
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const selectTitle = async (item) => {
+    setSelected(item)
+    setDetails(null)
+    setMedia(null)
+    setSeason('')
+    setEpisode('')
+    const result = await callMovieBox(item)
+    if (result) setDetails(result)
+  }
+
+  const loadMedia = async () => {
+    if (!selected) return
+    const result = await callMovieBox(selected, { ...(season ? { se: season } : {}), ...(episode ? { ep: episode } : {}) })
+    if (result) setMedia(result)
+  }
+
+  const videoUrls = media ? collectMedia(media, 'moviebox').videos : []
+  const streamUrl = videoUrls[0]?.url || media?.download_url || media?.downloadUrl || media?.stream_url || media?.streamUrl || media?.url || ''
+  const currentTitle = titleOf(details || selected || {})
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {items.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
+          {items.slice(0, 40).map((item, index) => (
+            <article key={item.id || item.movie_id || `${titleOf(item)}-${index}`} style={{ overflow: 'hidden', borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+              {isHttpUrl(posterOf(item)) && <img src={proxyUrl(posterOf(item))} alt="" loading="lazy" style={{ width: '100%', height: 220, objectFit: 'cover' }} />}
+              <div style={{ display: 'grid', gap: 7, padding: 12 }}>
+                <strong style={{ color: 'var(--ink)', lineHeight: 1.3 }}>{titleOf(item)}</strong>
+                <span style={{ color: 'var(--muted)', fontSize: 12 }}>{item.year || item.release_year || item.releaseDate || item.type || ''}</span>
+                <button className="btn btn-ghost" style={{ height: 40 }} onClick={() => selectTitle(item)} disabled={busy}>Details & episodes</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : <p style={{ color: 'var(--muted)' }}>No matching titles were found.</p>}
+
+      {selected && (
+        <section style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, border: '1px solid var(--line)', background: '#fff' }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+            {isHttpUrl(posterOf(details || selected)) && <img src={proxyUrl(posterOf(details || selected))} alt="" style={{ width: 84, height: 120, objectFit: 'cover', borderRadius: 10 }} />}
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ color: 'var(--ink)', fontSize: 18 }}>{currentTitle}</h3>
+              <p style={{ color: 'var(--muted)', fontSize: 12.5 }}>{[details?.year || selected.year, details?.genre || selected.genre, details?.rating || selected.rating, details?.runtime].filter(Boolean).join(' · ')}</p>
+              <p style={{ color: 'var(--text)', fontSize: 13, marginTop: 7 }}>{details?.description || details?.overview || selected.description || selected.overview || ''}</p>
+            </div>
+          </div>
+          {seasons.length > 0 && (
+            <>
+              <div className="field">
+                <label htmlFor="moviebox-season">Season</label>
+                <select id="moviebox-season" value={season} onChange={(event) => { setSeason(event.target.value); setEpisode(''); setMedia(null) }}>
+                  <option value="">Choose a season</option>
+                  {seasons.map((item, index) => {
+                    const value = item.season || item.number || item.id || index + 1
+                    return <option key={value} value={value}>{item.name || `Season ${value}`}</option>
+                  })}
+                </select>
+              </div>
+              {episodes.length > 0 && (
+                <div className="field">
+                  <label htmlFor="moviebox-episode">Episode</label>
+                  <select id="moviebox-episode" value={episode} onChange={(event) => { setEpisode(event.target.value); setMedia(null) }}>
+                    <option value="">Choose an episode</option>
+                    {episodes.map((item, index) => {
+                      const value = item.episode || item.number || item.id || index + 1
+                      return <option key={value} value={value}>{item.title || `Episode ${value}`}</option>
+                    })}
+                  </select>
+                </div>
+              )}
+            </>
+          )}
+          <button className="btn btn-primary" style={{ width: 'fit-content' }} onClick={loadMedia} disabled={busy || (seasons.length > 0 && (!season || !episode))}>
+            {busy ? 'Loading…' : seasons.length ? 'Load episode' : 'Get stream / download'}
+          </button>
+          {isHttpUrl(streamUrl) && (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {/\.(m3u8|mp4|webm)(\?|$)/i.test(streamUrl) && <video controls playsInline preload="metadata" src={proxyUrl(streamUrl)} style={{ width: '100%', maxHeight: 480, background: '#000' }} />}
+              <button className="btn btn-primary" style={{ width: 'fit-content' }} onClick={() => download(proxyUrl(streamUrl, `${currentTitle.replace(/[^a-z0-9_-]+/gi, '-')}.mp4`), `${currentTitle.replace(/[^a-z0-9_-]+/gi, '-')}.mp4`)}>
+                <RiDownloadLine /> Download
+              </button>
+            </div>
+          )}
+          {details?.cast && <p style={{ color: 'var(--muted)', fontSize: 13 }}>Cast: {Array.isArray(details.cast) ? details.cast.map((person) => person.name || person).join(', ') : details.cast}</p>}
+        </section>
+      )}
+      {error && <p className="field-note" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function LiveStreamsView({ data }) {
+  const [league, setLeague] = useState('All leagues')
+  const [page, setPage] = useState(0)
+  const [selected, setSelected] = useState(null)
+  const source = resultItems(data, ['streams', 'matches', 'games', 'fixtures', 'events', 'results'])
+  const streams = source.flatMap((item) => Array.isArray(item.streams)
+    ? item.streams.map((stream) => ({ ...stream, league: stream.league || item.league || item.name }))
+    : [item])
+  const leagueName = (item) => {
+    const name = item.league_name || item.leagueName || item.competition_name || item.competitionName || item.tournament_name || item.league?.name || item.competition?.name || (typeof item.league === 'string' ? item.league : '') || (typeof item.competition === 'string' ? item.competition : '')
+    return name && !/^\d+$/.test(String(name)) ? name : 'Other'
+  }
+  const leagues = ['All leagues', ...new Set(streams.map(leagueName))]
+  const filtered = league === 'All leagues' ? streams : streams.filter((item) => leagueName(item) === league)
+  const pageItems = filtered.slice(page * 10, page * 10 + 10)
+  const titleOf = (item) => item.title || item.name || item.match || [item.home || item.home_team || item.homeTeam, item.away || item.away_team || item.awayTeam].filter(Boolean).join(' vs ') || 'Live event'
+  const videoOf = (item) => item.stream_url || item.streamUrl || item.hls || item.m3u8 || item.source_url || item.sourceUrl || item.channel_url || (/\.(m3u8|mp4|webm)(\?|$)/i.test(item.url || item.link || '') ? item.url || item.link : '')
+  const embedOf = (item) => item.embed_url || item.embedUrl || item.embed || item.iframe_url || ''
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {leagues.length > 2 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} aria-label="Filter by league">
+          {leagues.map((name) => <button key={name} type="button" className="pill" aria-pressed={league === name} onClick={() => { setLeague(name); setPage(0); setSelected(null) }}>{name}</button>)}
+        </div>
+      )}
+      {pageItems.length === 0 ? <p style={{ color: 'var(--muted)' }}>No streams were returned for this sport or league.</p> : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))', gap: 12 }}>
+          {pageItems.map((item, index) => (
+            <article key={item.id || item.event_id || index} style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+              <span className="tag">{leagueName(item)}</span>
+              <strong style={{ color: 'var(--ink)' }}>{titleOf(item)}</strong>
+              <span style={{ color: 'var(--muted)', fontSize: 12 }}>{item.status || item.time || item.start_time || 'Live'}</span>
+              <button type="button" className="btn btn-primary" style={{ height: 40 }} onClick={() => setSelected(item)}>Watch stream</button>
+            </article>
+          ))}
+        </div>
+      )}
+      {filtered.length > 10 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <button className="btn btn-ghost" disabled={page === 0} onClick={() => { setPage((value) => value - 1); setSelected(null) }}>Previous</button>
+          <span className="metric" style={{ color: 'var(--muted)' }}>Page {page + 1} of {Math.ceil(filtered.length / 10)}</span>
+          <button className="btn btn-ghost" disabled={(page + 1) * 10 >= filtered.length} onClick={() => { setPage((value) => value + 1); setSelected(null) }}>Next</button>
+        </div>
+      )}
+      {selected && (
+        <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 14, background: '#111', color: '#fff' }}>
+          <strong>{titleOf(selected)}</strong>
+          {isHttpUrl(embedOf(selected))
+            ? <iframe title={titleOf(selected)} src={embedOf(selected)} allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" style={{ width: '100%', minHeight: 320, border: 0, borderRadius: 10 }} />
+            : isHttpUrl(videoOf(selected))
+              ? <video controls autoPlay playsInline src={proxyUrl(videoOf(selected))} style={{ width: '100%', maxHeight: 520, background: '#000' }} />
+              : isHttpUrl(selected.url || selected.link)
+                ? <a className="btn btn-ghost" href={selected.url || selected.link} target="_blank" rel="noreferrer">Open stream</a>
+                : <p>No playable stream URL was provided.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function GDriveView({ data }) {
   const dl = data.download_url || data.downloadUrl || data.direct || data.url || data.link || ''
@@ -704,7 +1110,7 @@ function AnimeMangaView({ data }) {
   const list = Array.isArray(data) ? data : (data.results || data.items || data.data || data.anime || data.manga || [])
   if (!Array.isArray(list) || list.length === 0) return null
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 14 }}>
       {list.slice(0, 12).map((item, i) => {
         const attr = item.attributes || item
         const title = decodeHtml(attr.canonicalTitle || attr.title || attr.name || attr.titles?.en || attr.titles?.en_jp || `Entry ${i + 1}`)
@@ -838,7 +1244,7 @@ function StalkerView({ data }) {
   if (!entries.length) return null
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
       {entries.map((entry) => {
         const key = String(entry.platform).trim().toLowerCase().replace(/[^a-z0-9]/g, '')
         const directKey = Object.keys(PLATFORM_ICONS).find((name) => key.includes(name))
@@ -899,14 +1305,19 @@ export default function ResultView({ tool, data }) {
   if (tool.slug === 'books') return <BooksView data={payload} />
   if (['wikipedia', 'wiki', 'encyclopedia'].includes(tool.slug)) return <WikiView data={payload} />
   if (tool.slug === 'fancytext') return <FancyTextView data={payload} />
-  if (tool.slug === 'tempmail' && (payload.address || payload.email || payload.mail)) {
-    return <TempMailView data={payload} />
+  if (tool.slug === 'tempmail') {
+    const mailData = payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data) ? { ...payload.data, provider: payload.provider || payload.data.provider } : payload
+    if (mailData.address || mailData.email || mailData.mail) return <TempMailView data={mailData} />
   }
 
   if (tool.slug === 'tempnumber') return <TempNumberView data={payload} />
   if (tool.slug === 'gofile') return <GofileView data={payload} />
 
-  if (['football', 'cricket', 'sports'].includes(tool.slug)) {
+  if (tool.slug === 'web2apk') return <Web2ApkView data={payload} />
+  if (tool.slug === 'getmodapk') return <GetModApkView data={payload} />
+  if (tool.slug === 'moviebox') return <MovieBoxView data={payload} />
+  if (['football', 'basketball', 'cricket'].includes(tool.slug)) return <LiveStreamsView data={payload} />
+  if (['sports'].includes(tool.slug)) {
     const matches = Array.isArray(payload) ? payload : (payload.matches || payload.games || payload.fixtures || payload.events || payload.data || [])
     if (Array.isArray(matches) && matches.length > 0) {
       return <SportsView items={matches.slice(0, 30)} />
@@ -1015,7 +1426,7 @@ export default function ResultView({ tool, data }) {
       )}
 
       {images.length > 0 && !primaryVideo && (
-        <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))' : '1fr', gap: 12 }}>
           {images.map((img, i) => (
             <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: 'var(--panel-2)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column' }}>
               <img src={isLocalUrl(img.url) ? img.url : proxyUrl(img.url)} alt={img.label || 'Generated result'} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', display: 'block', background: 'var(--panel-2)' }} loading="lazy" />
@@ -1052,7 +1463,7 @@ export default function ResultView({ tool, data }) {
       )}
 
       {metaEntries.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
           {metaEntries.map(([k, v]) => {
             const isLang = ['from', 'to', 'detected', 'detected_language', 'detectedlanguage', 'lang', 'language'].includes(k.toLowerCase())
             const displayVal = isLang ? fullLang(v) : String(v)
@@ -1067,7 +1478,7 @@ export default function ResultView({ tool, data }) {
       )}
 
       {arrayItems && !primaryVideo && !images.length && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
           {arrayItems[1].slice(0, 24).map((item, idx) => {
             const itemUrl = item.url || item.link || item.download_url
             const itemTitle = item.platform || item.site || item.network || item.title || item.name || item.label || item.word || item.match || item.endpoint || item.slug || item.key

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RiArrowLeftLine, RiErrorWarningLine, RiLoader4Line } from 'react-icons/ri'
 import { execute } from '../services/engine.js'
+import { bySlug } from '../data/tools.js'
 import { Icon } from '../lib/icons.jsx'
 import { displayName, displayBlurb, categoryLabel, RUN_LABEL, LISTED } from '../lib/format.js'
 import ResultView from '../components/ResultView.jsx'
@@ -14,6 +15,11 @@ function splitGraphemes(value) {
     return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map((part) => part.segment)
   }
   return Array.from(value)
+}
+
+function fitTextarea(element) {
+  element.style.height = 'auto'
+  element.style.height = `${element.scrollHeight + 2}px`
 }
 
 function EmojiPicker({ id, value, onChange }) {
@@ -80,7 +86,11 @@ function EmojiPicker({ id, value, onChange }) {
 }
 
 function initialValuesFor(tool, values) {
-  return values || {}
+  if (values) return values
+  if (tool.slug === 'tempmail') return { domain: 'primary:gmail' }
+  if (tool.slug === 'channelreact-alt') return { mode: 'Custom', targetBots: '20' }
+  if (tool.slug === 'moviebox') return { type: '1' }
+  return {}
 }
 
 export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
@@ -90,6 +100,14 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
   const [doneAt, setDoneAt] = useState('')
   const [error, setError] = useState('')
   const [complete, setComplete] = useState(false)
+  const [mailDomainOptions, setMailDomainOptions] = useState([
+    { value: 'primary:gmail', label: 'Gmail' },
+    { value: 'primary:outlook', label: 'Outlook' },
+    { value: 'primary:hotmail', label: 'Hotmail' },
+    { value: 'primary:edu', label: 'EDU' },
+    { value: 'primary:random', label: 'Random' }
+  ])
+  const [mailDomainError, setMailDomainError] = useState('')
 
   useEffect(() => {
     setValues(initialValuesFor(tool, initialValues))
@@ -105,6 +123,24 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
   }, [tool.slug])
 
   useEffect(() => {
+    if (tool.slug !== 'tempmail') return undefined
+    let active = true
+    execute(bySlug('tempmail/domains'), {}).then((res) => {
+      if (!active) return
+      const source = Array.isArray(res.data) ? res.data : (res.data?.domains || res.data?.items || [])
+      const domains = source.map((item) => {
+        const domain = typeof item === 'string' ? item : (item.domain || item.name || item.email || '')
+        return domain ? { value: `legacy:${domain}`, label: domain } : null
+      }).filter(Boolean)
+      setMailDomainOptions((current) => [...current.filter((option) => option.value.startsWith('primary:')), ...domains])
+      setMailDomainError('')
+    }).catch((err) => {
+      if (active) setMailDomainError(err.message || 'Legacy mailbox domains could not be loaded.')
+    })
+    return () => { active = false }
+  }, [tool.slug])
+
+  useEffect(() => {
     if (!complete) return
     const timer = window.setTimeout(() => setComplete(false), 2600)
     return () => window.clearTimeout(timer)
@@ -113,21 +149,68 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
   const set = (k, v) => setValues((p) => ({ ...p, [k]: v }))
 
   const run = async () => {
-    const missing = tool.fields.find((f) => f.req && !(values[f.k] instanceof File || (typeof values[f.k] === 'string' && values[f.k].trim())))
+    const visibleFields = tool.fields.filter((field) => !(tool.slug === 'channelreact-alt' && values.mode === 'Max' && field.k === 'targetBots'))
+    const missing = visibleFields.find((f) => f.req && !(values[f.k] instanceof File || (typeof values[f.k] === 'string' && values[f.k].trim())))
     if (missing) return setError(`${missing.label} is required.`)
+    if (tool.slug === 'channelreact-alt' && values.mode !== 'Max') {
+      const count = Number(values.targetBots)
+      if (!Number.isInteger(count) || count < 1 || count > 500) return setError('Reaction count must be a whole number from 1 to 500.')
+    }
+    if (tool.slug === 'channelreact-alt' && !splitGraphemes(values.emoji || '').length) {
+      return setError('Choose at least one reaction emoji.')
+    }
     setError('')
     setComplete(false)
     setState('busy')
     setResult(null)
     try {
-      const params = tool.slug === 'channelreact' ? { ...values, version: '2' } : values
-      const res = await execute(tool, params)
+      let activeTool = tool
+      let params = values
       if (tool.slug === 'channelreact') {
-        setValues({ url: '', emoji: '' })
+        params = { ...values, version: '2' }
+      } else if (tool.slug === 'channelreact-alt') {
+        if (values.mode === 'Max') {
+          activeTool = bySlug('channelreact')
+          params = { url: values.url, emoji: values.emoji, version: '2' }
+        } else {
+          params = {
+            link: values.url,
+            emojis: splitGraphemes(values.emoji || ''),
+            targetBots: Number(values.targetBots)
+          }
+        }
+      } else if (tool.slug === 'tempmail' && String(values.domain || '').startsWith('primary:')) {
+        activeTool = { ...tool, endpoint: 'tempmail/create', provider: 'david' }
+        params = { type: values.domain.slice('primary:'.length) }
+      } else if (tool.slug === 'tempmail' && String(values.domain || '').startsWith('legacy:')) {
+        params = { ...values, domain: values.domain.slice('legacy:'.length) }
+      } else if (tool.slug === 'tiktokboost' || tool.slug === 'instagramboost') {
+        if (values.type === 'followers') {
+          activeTool = { ...tool, endpoint: tool.endpoint.replace('/boost', '/boost2') }
+        }
+      } else if (['football', 'basketball', 'cricket'].includes(tool.slug)) {
+        params = { type: tool.slug }
+      } else if (tool.slug === 'web2apk') {
+        const code = values.version_code
+        if (code && (!Number.isInteger(Number(code)) || Number(code) < 1)) {
+          setState('idle')
+          return setError('Version code must be a positive whole number.')
+        }
+        params = { ...values, ...(code ? { version_code: Number(code) } : {}) }
+      }
+
+      const res = await execute(activeTool, params)
+      if (['channelreact', 'channelreact-alt'].includes(tool.slug)) {
+        setValues(tool.slug === 'channelreact-alt'
+          ? { url: '', emoji: '', mode: values.mode, targetBots: '20' }
+          : { url: '', emoji: '' })
         setResult(null)
         setComplete(true)
       } else {
-        setResult(res)
+        const data = ['moviebox', 'getmodapk'].includes(tool.slug)
+          ? { ...(Array.isArray(res.data) ? { results: res.data } : res.data || {}), query: values.q, type: values.type, page: 1 }
+          : res.data
+        setResult({ ...res, data })
       }
       setDoneAt(new Date().toLocaleTimeString())
       setState('done')
@@ -156,12 +239,19 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
 
       <div className="tool-cols">
         <form className="tool-form" onSubmit={(e) => { e.preventDefault(); run() }}>
-          {tool.fields.map((f) => {
+          {tool.fields.filter((field) => !(tool.slug === 'channelreact-alt' && values.mode === 'Max' && field.k === 'targetBots')).map((f) => {
             const id = `f-${f.k}`
             return (
               <div className="field" key={f.k}>
                 <label htmlFor={id}>{f.label}{!f.req && <span className="opt"> optional</span>}</label>
-                {tool.slug === 'channelreact' && f.k === 'emoji' ? (
+                {tool.slug === 'tempmail' && f.k === 'domain' ? (
+                  <>
+                    <CustomSelect id={id} value={values[f.k] || ''} options={mailDomainOptions} placeholder="Choose a mail provider" onChange={(val) => set(f.k, val)} />
+                    {mailDomainError && <span className="field-note">{mailDomainError} You can still use the built-in providers.</span>}
+                  </>
+                ) : tool.slug === 'moviebox' && f.k === 'type' ? (
+                  <CustomSelect id={id} value={values[f.k] || '1'} options={[{ value: '1', label: 'Movie' }, { value: '2', label: 'Series' }]} onChange={(val) => set(f.k, val)} />
+                ) : ['channelreact', 'channelreact-alt'].includes(tool.slug) && f.k === 'emoji' ? (
                   <EmojiPicker key={complete ? 'completed' : 'editing'} id={id} value={values[f.k] || ''} onChange={(val) => set(f.k, val)} />
                 ) : f.ph?.includes('|') ? (
                   <CustomSelect id={id} value={values[f.k] || ''} options={f.ph.split('|').map((o) => o.trim())} placeholder={`Choose ${f.label.toLowerCase()}`} onChange={(val) => set(f.k, val)} />
@@ -169,14 +259,40 @@ export default function ToolPage({ tool, initialValues, onBack, onOpenTool }) {
                   <input id={id} type="file" accept={tool.slug === 'removebg' ? 'image/*' : undefined} onChange={(e) => set(f.k, e.target.files?.[0] || null)} />
                 ) : f.k === 'dob' ? (
                   <input id={id} type="date" value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} />
+                ) : f.k === 'url' ? (
+                  <textarea
+                    id={id}
+                    rows={2}
+                    placeholder={f.ph}
+                    value={values[f.k] || ''}
+                    ref={(element) => element && fitTextarea(element)}
+                    onChange={(e) => {
+                      fitTextarea(e.currentTarget)
+                      set(f.k, e.target.value)
+                    }}
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck="false"
+                  />
                 ) : f.k === 'text' || f.k === 'prompt' ? (
                   <textarea id={id} rows={4} placeholder={f.ph} value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} />
                 ) : (
-                  <input id={id} placeholder={f.ph} value={values[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} autoComplete="off" spellCheck="false" />
+                  <input
+                    id={id}
+                    type={tool.slug === 'channelreact-alt' && f.k === 'targetBots' || f.k === 'version_code' ? 'number' : 'text'}
+                    min={tool.slug === 'channelreact-alt' && f.k === 'targetBots' ? 1 : f.k === 'version_code' ? 1 : undefined}
+                    max={tool.slug === 'channelreact-alt' && f.k === 'targetBots' ? 500 : undefined}
+                    placeholder={f.ph}
+                    value={values[f.k] || ''}
+                    onChange={(e) => set(f.k, e.target.value)}
+                    autoComplete="off"
+                    spellCheck="false"
+                  />
                 )}
               </div>
             )
           })}
+          {tool.slug === 'web2apk' && <p className="field-note">APK builds can take up to a minute. Keep this page open while it runs.</p>}
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
             {busy ? <><RiLoader4Line className="spin" aria-hidden="true" /> Working</> : RUN_LABEL[tool.kind] || 'Run tool'}
           </button>

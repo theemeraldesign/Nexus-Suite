@@ -50,7 +50,7 @@ async function dispatch(tool, params) {
   const clean = Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
   const url = `${BASE}/${tool.endpoint || tool.slug}${isPost ? '' : '?' + new URLSearchParams(clean).toString()}`
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT)
+  const timer = setTimeout(() => ctrl.abort(), tool.slug === 'web2apk' ? 100000 : TIMEOUT)
 
   let body
   let headers = {}
@@ -67,7 +67,7 @@ async function dispatch(tool, params) {
       body = fd
     } else {
       headers = { 'Content-Type': 'application/json' }
-      body = JSON.stringify(params)
+      body = JSON.stringify(tool.slug === 'web2apk' ? Object.fromEntries(clean) : params)
     }
   }
 

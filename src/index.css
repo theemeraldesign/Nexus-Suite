@@ -156,7 +156,7 @@ kbd { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color
 .tool-res { display: grid; gap: 14px; min-width: 0; }
 .result-empty { display: none; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); padding: 40px 24px; color: var(--muted); font-size: 15px; text-align: center; }
 @media (min-width: 960px) { .result-empty { display: block; } }
-.result-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; background: #fff; min-width: 0; }
+.result-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; background: #fff; min-width: 0; max-width: 100%; }
 .result-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: var(--muted); }
 .tag { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--panel); font-size: 12px; font-weight: 500; color: var(--ink); }
 .tag.live { background: var(--lime); border: 1px solid var(--line-strong); font-weight: 600; }
@@ -165,6 +165,11 @@ kbd { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color
 .skeleton { min-height: 160px; border-radius: var(--r-lg); background: var(--panel); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.5; } }
 .result-area { display: block; }
+.result-area, .result-area * { min-width: 0; max-width: 100%; }
+.result-area img, .result-area video, .result-area audio, .result-area iframe { max-width: 100%; }
+.result-area h1, .result-area h2, .result-area h3, .result-area h4,
+.result-area p, .result-area strong, .result-area span, .result-area a,
+.result-area code, .result-area pre { overflow-wrap: anywhere; word-break: break-word; }
 .result-area .btn-primary { background: var(--lime); color: var(--ink); border-color: var(--line-strong); }
 .result-area .result-actions, .result-area .btn { max-width: 100%; }
 @media (hover: hover) and (pointer: fine) { .result-area .btn-primary:hover { background: #cdf236; } }
@@ -173,11 +178,12 @@ kbd { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color
 .field { display: grid; gap: 8px; }
 .field label { font-size: 14px; font-weight: 500; color: var(--ink); }
 .field .opt { color: var(--muted); font-weight: 400; }
+.field-note { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .field input, .field textarea, .field select {
   width: 100%; height: 52px; padding: 0 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
   font-size: 16px; color: var(--ink); outline: none; transition: border-color 160ms, background-color 160ms;
 }
-.field textarea { height: auto; padding: 14px 16px; resize: vertical; line-height: 1.5; }
+.field textarea { height: auto; padding: 14px 16px; resize: vertical; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
 .field input[type='file'] { height: auto; padding: 10px; }
 .field input::file-selector-button { border: 0; background: var(--ink); color: #fff; height: 34px; padding: 0 14px; border-radius: 999px; margin-right: 12px; font: inherit; font-size: 14px; }
 .field input::placeholder, .field textarea::placeholder { color: var(--faint); }
