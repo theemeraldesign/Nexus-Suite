@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import PillNav from './components/PillNav.jsx'
+import { RiCheckLine, RiErrorWarningLine } from 'react-icons/ri'
+import Header from './components/Header.jsx'
+import Footer from './components/Footer.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
-import FuzzyCritterFooter from './components/FuzzyCritterFooter.jsx'
 import Home from './views/Home.jsx'
 import AllTools from './views/AllTools.jsx'
 import ToolPage from './views/ToolPage.jsx'
 import { bySlug } from './data/tools.js'
 import { onToast } from './lib/bus.js'
-import { RiCheckLine, RiErrorWarningLine } from 'react-icons/ri'
 
 function forceScrollTop() {
   window.scrollTo(0, 0)
@@ -20,8 +19,7 @@ function parseRoute(pathname) {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/'
   if (clean === '/' || clean === '/home') return { view: 'home', tool: null }
   if (clean === '/tools') return { view: 'tools', tool: null }
-  const slug = clean.slice(1)
-  const found = bySlug(slug)
+  const found = bySlug(clean.slice(1))
   if (found) return { view: 'tool', tool: found }
   return { view: 'home', tool: null }
 }
@@ -34,7 +32,6 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [toasts, setToasts] = useState([])
 
-  // Reset scroll position immediately on every view or tool change
   useLayoutEffect(() => {
     forceScrollTop()
     const raf = requestAnimationFrame(forceScrollTop)
@@ -42,15 +39,12 @@ export default function App() {
   }, [view, activeTool?.slug])
 
   useEffect(() => {
-    if ('scrollRestoration' in window.history) {
-      window.history.scrollRestoration = 'manual'
-    }
-    const off = onToast(({ message, tone }) => {
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
+    return onToast(({ message, tone }) => {
       const id = crypto.randomUUID()
       setToasts((t) => [...t, { id, message, tone }])
       setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
     })
-    return off
   }, [])
 
   useEffect(() => {
@@ -77,16 +71,9 @@ export default function App() {
   }, [])
 
   const navigate = useCallback((next) => {
-    if (next === 'workflows' || next === 'showcase') {
-      if (window.location.pathname !== '/') window.history.pushState({}, '', '/')
-      setView('home')
-      setActiveTool(null)
-      requestAnimationFrame(() => document.getElementById(next)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-      return
-    }
     const path = next === 'home' ? '/' : `/${next}`
     if (window.location.pathname !== path) window.history.pushState({}, '', path)
-    setView(next)
+    setView(next === 'tools' ? 'tools' : 'home')
     setActiveTool(null)
     setToolInitialValues(null)
     forceScrollTop()
@@ -104,45 +91,29 @@ export default function App() {
 
   return (
     <div className="nx">
-      <PillNav view={view} onNavigate={navigate} onPalette={() => setPalette(true)} onLaunch={() => navigate('tools')} />
+      <a className="skip" href="#main">Skip to content</a>
+      <Header view={view} onNavigate={navigate} onPalette={() => setPalette(true)} />
 
-      <main className="shell">
+      <main id="main" className="shell">
         <div key={view === 'tool' ? `tool-${activeTool?.slug}` : view}>
           {view === 'home' && <Home onOpenTool={openTool} onNavigate={navigate} />}
           {view === 'tools' && <AllTools onOpenTool={openTool} />}
           {view === 'tool' && activeTool && (
-            <ToolPage
-              tool={activeTool}
-              initialValues={toolInitialValues}
-              onBack={() => navigate('tools')}
-              onOpenTool={openTool}
-            />
+            <ToolPage tool={activeTool} initialValues={toolInitialValues} onBack={() => navigate('tools')} onOpenTool={openTool} />
           )}
         </div>
-
-        <FuzzyCritterFooter onNavigate={navigate} onOpenTool={openTool} />
+        <Footer onNavigate={navigate} onOpenTool={openTool} />
       </main>
 
-      <AnimatePresence>
-        {palette && <CommandPalette onClose={() => setPalette(false)} onTool={openTool} onNavigate={navigate} />}
-      </AnimatePresence>
+      {palette && <CommandPalette onClose={() => setPalette(false)} onTool={openTool} onNavigate={navigate} />}
 
-      <div className="toasts">
-        <AnimatePresence>
-          {toasts.map((t) => (
-            <motion.div
-              key={t.id}
-              className="toast"
-              data-tone={t.tone}
-              initial={{ opacity: 0, y: 14, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            >
-              {t.tone === 'bad' ? <RiErrorWarningLine style={{ color: '#f87171' }} /> : <RiCheckLine style={{ color: '#D9FF3F' }} />}
-              {t.message}
-            </motion.div>
-          ))}
-        </AnimatePresence>
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast" data-tone={t.tone}>
+            {t.tone === 'bad' ? <RiErrorWarningLine style={{ color: '#ff9b8f' }} /> : <RiCheckLine style={{ color: '#d9ff3f' }} />}
+            {t.message}
+          </div>
+        ))}
       </div>
     </div>
   )

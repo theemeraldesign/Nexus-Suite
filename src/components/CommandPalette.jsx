@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
 import { RiSearchLine, RiCornerDownLeftLine } from 'react-icons/ri'
-import { TOOLS } from '../data/tools.js'
+import { LISTED as TOOLS } from '../lib/format.js'
 import { Icon } from '../lib/icons.jsx'
 
 const VIEWS = [
   { id: 'home', label: 'Go home', icon: 'RiHome5Fill', kind: 'view' },
-  { id: 'tools', label: 'Browse all tools', icon: 'RiGridFill', kind: 'view' },
-  { id: 'workflows', label: 'How it works', icon: 'RiFlowChart', kind: 'view' }
+  { id: 'tools', label: 'Browse all tools', icon: 'RiGridFill', kind: 'view' }
 ]
 
 export default function CommandPalette({ onClose, onTool, onNavigate }) {
@@ -42,14 +40,14 @@ export default function CommandPalette({ onClose, onTool, onNavigate }) {
 
   return (
     <div className="veil" onClick={(e) => e.target.classList.contains('veil') && onClose()}>
-      <motion.div className="palette" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 32 }}>
+      <div className="palette" role="dialog" aria-label="Search tools">
         <div style={{ position: 'relative' }}>
-          <RiSearchLine style={{ position: 'absolute', left: 17, top: 18, color: '#6b6b73' }} />
+          <RiSearchLine className="palette-ico" aria-hidden="true" />
           <input
             ref={inputRef}
             value={q}
             placeholder="Search tools, views, actions…"
-            style={{ paddingLeft: 45 }}
+           
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, rows.length - 1)) }
@@ -64,12 +62,12 @@ export default function CommandPalette({ onClose, onTool, onNavigate }) {
               <Icon name={row.icon} />
               {row.label || row.name}
               <small>{row.kind === 'view' ? 'go' : row.category}</small>
-              {i === cursor && <RiCornerDownLeftLine style={{ color: '#D9FF3F' }} />}
+              {i === cursor && <RiCornerDownLeftLine style={{ color: 'var(--muted)' }} />}
             </button>
           ))}
           {rows.length === 0 && <p style={{ padding: 14, fontSize: 13 }}>No match. Try “pdf”, “qr” or “sports”.</p>}
         </div>
-      </motion.div>
+      </div>
     </div>
   )
 }

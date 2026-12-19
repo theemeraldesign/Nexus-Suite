@@ -40,13 +40,13 @@ export default function CustomSelect({ id, value, options = [], placeholder = 'S
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 10,
-          padding: '13px 15px',
-          borderRadius: 14,
-          background: 'rgba(255,255,255,0.035)',
-          border: open ? '1px solid rgba(217,255,63,0.55)' : '1px solid rgba(255,255,255,0.1)',
-          color: selected ? '#fafafa' : '#71717a',
-          fontSize: 15,
-          fontWeight: 500,
+          padding: '0 16px', minHeight: 52,
+          borderRadius: 16,
+          background: 'var(--panel)',
+          border: open ? '1px solid var(--ink)' : '1px solid var(--line)',
+          color: selected ? 'var(--ink)' : 'var(--faint)',
+          fontSize: 16,
+          fontWeight: 400,
           textAlign: 'left',
           cursor: 'pointer',
           outline: 'none',
@@ -59,7 +59,7 @@ export default function CustomSelect({ id, value, options = [], placeholder = 'S
         <RiArrowDownSLine
           style={{
             fontSize: 20,
-            color: open ? '#D9FF3F' : '#a1a1aa',
+            color: 'var(--muted)',
             flex: 'none',
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: 'transform 160ms ease'
@@ -79,10 +79,10 @@ export default function CustomSelect({ id, value, options = [], placeholder = 'S
             maxHeight: 240,
             overflowY: 'auto',
             padding: 6,
-            borderRadius: 14,
-            background: '#111114',
-            border: '1px solid rgba(255,255,255,0.14)',
-            boxShadow: '0 18px 44px rgba(0,0,0,0.65)',
+            borderRadius: 16,
+            background: '#fff',
+            border: '1px solid var(--line-strong)',
+            boxShadow: 'none',
             backdropFilter: 'blur(16px)'
           }}
         >
@@ -107,8 +107,8 @@ export default function CustomSelect({ id, value, options = [], placeholder = 'S
                   padding: '10px 12px',
                   borderRadius: 10,
                   border: 'none',
-                  background: active ? 'rgba(217,255,63,0.14)' : 'transparent',
-                  color: active ? '#D9FF3F' : '#e4e4e7',
+                  background: active ? 'var(--lime)' : 'transparent',
+                  color: 'var(--ink)',
                   fontSize: 14,
                   fontWeight: active ? 600 : 400,
                   textAlign: 'left',
@@ -116,7 +116,7 @@ export default function CustomSelect({ id, value, options = [], placeholder = 'S
                 }}
               >
                 <span>{opt.label}</span>
-                {active && <RiCheckLine style={{ fontSize: 17, color: '#D9FF3F' }} />}
+                {active && <RiCheckLine style={{ fontSize: 17, color: 'var(--ink)' }} />}
               </button>
             )
           })}

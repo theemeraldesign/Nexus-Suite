@@ -2,8 +2,8 @@
 // The app is a single-page app, so scrapers (WhatsApp, X, Telegram...) only see the raw HTML.
 import { TOOLS } from '../src/data/tools.js'
 
-const SITE_TITLE = 'Nexus Suite, Every Digital Tool You Need. One Fast Space.'
-const SITE_DESC = 'Downloaders, AI creation, converters, live sports and search in one fast studio. No account needed.'
+const SITE_TITLE = 'Nexus Suite: paste a link, get the right tool'
+const SITE_DESC = 'Paste a link, a number or a word and Nexus Suite opens the right tool. Downloaders, AI, converters, live sports and search. No account, no watermarks.'
 const SKIP = /^\/(api|og|assets)(\/|$)/
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -15,7 +15,7 @@ function describe(pathname, origin) {
     return { title: SITE_TITLE, desc: SITE_DESC, image: `${origin}/og/site.png`, url: `${origin}${clean === '/home' ? '/' : clean}` }
   }
   const name = tool.name.replace(/\s*\(alias\)\s*/i, '').trim()
-  const blurb = tool.blurb.replace(/\s*\([^)]*\)\s*$/, '').trim()
+  const blurb = tool.blurb.replace(/\s*\([^)]*\)(\.?)\s*$/, '$1').trim()
   return {
     title: `${name} | Nexus Suite`,
     desc: `${blurb} Free, no account needed.`,

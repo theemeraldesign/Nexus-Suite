@@ -179,8 +179,8 @@ function downloadText(content, filename) {
 function inlineMd(str) {
   const parts = String(str).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
   return parts.map((p, i) => {
-    if (p.startsWith('**') && p.endsWith('**')) return <strong key={i} style={{ color: '#fafafa', fontWeight: 600 }}>{p.slice(2, -2)}</strong>
-    if (p.startsWith('`') && p.endsWith('`')) return <code key={i} className="metric" style={{ padding: '2px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.08)', fontSize: '0.9em', color: '#D9FF3F' }}>{p.slice(1, -1)}</code>
+    if (p.startsWith('**') && p.endsWith('**')) return <strong key={i} style={{ color: 'var(--ink)', fontWeight: 600 }}>{p.slice(2, -2)}</strong>
+    if (p.startsWith('`') && p.endsWith('`')) return <code key={i} className="metric" style={{ padding: '2px 6px', borderRadius: 6, background: 'var(--panel-2)', fontSize: '0.9em', color: 'var(--ink)' }}>{p.slice(1, -1)}</code>
     return p.replace(/\*([^*]+)\*/g, '$1')
   })
 }
@@ -190,12 +190,12 @@ function formatRichText(text) {
   return lines.map((line, i) => {
     const t = line.trim()
     if (!t) return <div key={i} style={{ height: 8 }} />
-    if (t.startsWith('### ')) return <h4 key={i} style={{ fontSize: 15.5, fontWeight: 700, color: '#D9FF3F', marginTop: 12, marginBottom: 4 }}>{inlineMd(t.slice(4))}</h4>
-    if (t.startsWith('## ')) return <h3 key={i} style={{ fontSize: 17.5, fontWeight: 700, color: '#fafafa', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(3))}</h3>
-    if (t.startsWith('# ')) return <h2 key={i} style={{ fontSize: 20, fontWeight: 700, color: '#fafafa', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(2))}</h2>
-    if (/^[-*]\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: '#e4e4e7' }}><span style={{ color: '#D9FF3F' }}>•</span><span>{inlineMd(t.replace(/^[-*]\s+/, ''))}</span></div>
-    if (/^\d+\.\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: '#e4e4e7' }}><span style={{ color: '#38bdf8', fontWeight: 600 }}>{t.match(/^\d+\./)[0]}</span><span>{inlineMd(t.replace(/^\d+\.\s+/, ''))}</span></div>
-    return <p key={i} style={{ marginBottom: 6, lineHeight: 1.72, fontSize: 14.5, color: '#e4e4e7' }}>{inlineMd(t)}</p>
+    if (t.startsWith('### ')) return <h4 key={i} style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--ink)', marginTop: 12, marginBottom: 4 }}>{inlineMd(t.slice(4))}</h4>
+    if (t.startsWith('## ')) return <h3 key={i} style={{ fontSize: 17.5, fontWeight: 700, color: 'var(--ink)', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(3))}</h3>
+    if (t.startsWith('# ')) return <h2 key={i} style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)', marginTop: 14, marginBottom: 6 }}>{inlineMd(t.slice(2))}</h2>
+    if (/^[-*]\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: 'var(--text)' }}><span style={{ color: 'var(--ink)' }}>•</span><span>{inlineMd(t.replace(/^[-*]\s+/, ''))}</span></div>
+    if (/^\d+\.\s+/.test(t)) return <div key={i} style={{ display: 'flex', gap: 8, paddingLeft: 6, lineHeight: 1.65, fontSize: 14.5, color: 'var(--text)' }}><span style={{ color: 'var(--muted)', fontWeight: 600 }}>{t.match(/^\d+\./)[0]}</span><span>{inlineMd(t.replace(/^\d+\.\s+/, ''))}</span></div>
+    return <p key={i} style={{ marginBottom: 6, lineHeight: 1.72, fontSize: 14.5, color: 'var(--text)' }}>{inlineMd(t)}</p>
   })
 }
 
@@ -204,12 +204,12 @@ function ShortenView({ data }) {
   const clicks = data.clicks ?? 0
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div style={{ padding: 18, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.3)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ padding: 18, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
             <RiLinkM /> Shortened Link
           </div>
-          <a href={shortUrl} target="_blank" rel="noreferrer" className="metric" style={{ fontSize: 16, color: '#fafafa', wordBreak: 'break-all', textDecoration: 'underline' }}>
+          <a href={shortUrl} target="_blank" rel="noreferrer" className="metric" style={{ fontSize: 16, color: 'var(--ink)', wordBreak: 'break-all', textDecoration: 'underline' }}>
             {shortUrl}
           </a>
         </div>
@@ -224,14 +224,14 @@ function ShortenView({ data }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
         {data.code && (
-          <div style={{ padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <div style={{ fontSize: 10.5, color: '#8f8f99', textTransform: 'uppercase' }}>Code</div>
-            <div className="metric" style={{ fontSize: 15, color: '#fafafa', marginTop: 4 }}>{data.code}</div>
+          <div style={{ padding: 12, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', textTransform: 'uppercase' }}>Code</div>
+            <div className="metric" style={{ fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>{data.code}</div>
           </div>
         )}
-        <div style={{ padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          <div style={{ fontSize: 10.5, color: '#8f8f99', textTransform: 'uppercase' }}>Clicks</div>
-          <div className="metric" style={{ fontSize: 15, color: '#fafafa', marginTop: 4 }}>{String(clicks)}</div>
+        <div style={{ padding: 12, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          <div style={{ fontSize: 10.5, color: 'var(--muted)', textTransform: 'uppercase' }}>Clicks</div>
+          <div className="metric" style={{ fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>{String(clicks)}</div>
         </div>
       </div>
     </div>
@@ -266,11 +266,11 @@ function CryptoView({ data }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ padding: 14, borderRadius: 14, background: 'rgba(217,255,63,0.05)', border: '1px solid rgba(217,255,63,0.2)', minWidth: 0, overflow: 'hidden' }}>
-          <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a1a1aa', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <RiCoinFill style={{ color: '#D9FF3F', flex: 'none' }} /> {cleanLabel(r.label)}
+        <div key={i} style={{ padding: 14, borderRadius: 14, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', minWidth: 0, overflow: 'hidden' }}>
+          <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <RiCoinFill style={{ color: 'var(--ink)', flex: 'none' }} /> {cleanLabel(r.label)}
           </div>
-          <div className="metric" style={{ fontSize: 18, fontWeight: 700, color: '#fafafa', marginTop: 6, wordBreak: 'break-word' }}>
+          <div className="metric" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', marginTop: 6, wordBreak: 'break-word' }}>
             {fmtCrypto(r.value)}
           </div>
         </div>
@@ -289,24 +289,24 @@ function DictionaryView({ data }) {
         const audio = entry.phonetics?.find(p => p.audio)?.audio || ''
         const meanings = entry.meanings || (entry.definitions ? [entry] : [])
         return (
-          <div key={idx} style={{ padding: 18, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 12 }}>
+          <div key={idx} style={{ padding: 18, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)', display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
-                <h3 style={{ fontSize: 22, fontWeight: 700, color: '#fafafa', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <RiBookOpenLine style={{ color: '#D9FF3F' }} /> {word}
+                <h3 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <RiBookOpenLine style={{ color: 'var(--ink)' }} /> {word}
                 </h3>
-                {phonetic && <div className="metric" style={{ fontSize: 13, color: '#a1a1aa', marginTop: 2 }}>{phonetic}</div>}
+                {phonetic && <div className="metric" style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{phonetic}</div>}
               </div>
               {audio && <audio controls src={audio} style={{ height: 36, maxWidth: 240 }} />}
             </div>
             {meanings.map((m, mi) => (
-              <div key={mi} style={{ display: 'grid', gap: 6, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                <span className="tag" style={{ width: 'fit-content', color: '#38bdf8' }}>{m.partOfSpeech || 'Definition'}</span>
-                <ol style={{ paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14, color: '#e4e4e7', lineHeight: 1.6 }}>
+              <div key={mi} style={{ display: 'grid', gap: 6, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+                <span className="tag" style={{ width: 'fit-content', color: 'var(--muted)' }}>{m.partOfSpeech || 'Definition'}</span>
+                <ol style={{ paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14, color: 'var(--text)', lineHeight: 1.6 }}>
                   {(m.definitions || []).slice(0, 4).map((d, di) => (
                     <li key={di}>
                       <div>{d.definition || d.meaning || String(d)}</div>
-                      {d.example && <div style={{ fontSize: 12.5, color: '#8f8f99', fontStyle: 'italic', marginTop: 2 }}>"{d.example}"</div>}
+                      {d.example && <div style={{ fontSize: 12.5, color: 'var(--muted)', fontStyle: 'italic', marginTop: 2 }}>"{d.example}"</div>}
                     </li>
                   ))}
                 </ol>
@@ -326,8 +326,8 @@ function FancyTextView({ data }) {
     : Object.entries(raw).filter(([, v]) => typeof v === 'string').map(([k, v]) => ({ name: labelize(k), text: v }))
   if (items.length === 0 && (data.result || data.output)) {
     return (
-      <div style={{ padding: 18, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontSize: 17, color: '#fafafa' }}>{String(data.result || data.output)}</span>
+      <div style={{ padding: 18, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontSize: 17, color: 'var(--ink)' }}>{String(data.result || data.output)}</span>
         <button className="btn btn-primary" onClick={async () => { await copy(String(data.result || data.output)); toast('Copied!') }}><RiFileCopyLine /> Copy</button>
       </div>
     )
@@ -335,10 +335,10 @@ function FancyTextView({ data }) {
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       {items.filter(i => i.text).map((item, i) => (
-        <div key={i} style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div key={i} style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8f8f99', marginBottom: 3 }}>{item.name}</div>
-            <div style={{ fontSize: 15.5, color: '#fafafa', wordBreak: 'break-word' }}>{item.text}</div>
+            <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--muted)', marginBottom: 3 }}>{item.name}</div>
+            <div style={{ fontSize: 15.5, color: 'var(--ink)', wordBreak: 'break-word' }}>{item.text}</div>
           </div>
           <button className="btn btn-ghost" style={{ padding: '7px 11px', fontSize: 12, flex: 'none' }} onClick={async () => { await copy(item.text); toast('Copied!') }}>
             <RiFileCopyLine /> Copy
@@ -359,17 +359,17 @@ function SportsView({ items }) {
         const league = m.league || m.competition || m.tournament || 'Match'
         const status = m.status || m.time || m.minute || 'LIVE'
         return (
-          <div key={i} style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#8f8f99', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RiTrophyFill style={{ color: '#D9FF3F' }} /> {String(league).slice(0, 26)}</span>
+          <div key={i} style={{ padding: 16, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)', display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RiTrophyFill style={{ color: 'var(--ink)' }} /> {String(league).slice(0, 26)}</span>
               <span className="tag live" style={{ fontSize: 10 }}>{String(status)}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, textAlign: 'center' }}>
-              <strong style={{ fontSize: 13.5, color: '#fafafa', textAlign: 'left' }}>{String(home || m.title || m.match || 'Home')}</strong>
-              <span className="metric" style={{ fontSize: 18, fontWeight: 700, color: '#D9FF3F', padding: '4px 10px', borderRadius: 8, background: 'rgba(217,255,63,0.08)' }}>
+              <strong style={{ fontSize: 13.5, color: 'var(--ink)', textAlign: 'left' }}>{String(home || m.title || m.match || 'Home')}</strong>
+              <span className="metric" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', padding: '4px 10px', borderRadius: 8, background: 'var(--lime)' }}>
                 {String(score)}
               </span>
-              <strong style={{ fontSize: 13.5, color: '#fafafa', textAlign: 'right' }}>{String(away || '')}</strong>
+              <strong style={{ fontSize: 13.5, color: 'var(--ink)', textAlign: 'right' }}>{String(away || '')}</strong>
             </div>
           </div>
         )
@@ -405,10 +405,10 @@ function TempMailView({ data }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {address && (
-        <div style={{ padding: 18, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.28)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ padding: 18, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 4 }}>Your Temp Email</div>
-            <div className="metric" style={{ fontSize: 16, color: '#fafafa', wordBreak: 'break-all' }}>{address}</div>
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)', marginBottom: 4 }}>Your Temp Email</div>
+            <div className="metric" style={{ fontSize: 16, color: 'var(--ink)', wordBreak: 'break-all' }}>{address}</div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-primary" onClick={async () => { await copy(address); toast('Email copied') }}>
@@ -421,19 +421,19 @@ function TempMailView({ data }) {
         </div>
       )}
       {inbox !== null && (
-        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13, color: '#a1a1aa' }}>
-            <RiMailOpenLine style={{ color: '#D9FF3F' }} /> Inbox ({messages.length})
+        <div style={{ padding: 16, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 13, color: 'var(--muted)' }}>
+            <RiMailOpenLine style={{ color: 'var(--ink)' }} /> Inbox ({messages.length})
           </div>
           {messages.length === 0 ? (
-            <p style={{ fontSize: 13.5, color: '#8f8f99' }}>No emails yet. Send a message to this address and tap Check Inbox.</p>
+            <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>No emails yet. Send a message to this address and tap Check Inbox.</p>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
               {messages.map((msg, i) => (
-                <div key={i} style={{ padding: 14, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                  <div style={{ fontWeight: 600, color: '#fafafa', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
-                  <div style={{ fontSize: 12, color: '#8f8f99', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
-                  <div style={{ fontSize: 13.5, color: '#d4d4d8', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
+                <div key={i} style={{ padding: 14, borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14 }}>{msg.subject || 'No subject'}</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>From: {msg.from || msg.sender || 'Unknown'}</div>
+                  <div style={{ fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{msg.text || msg.body || msg.intro || ''}</div>
                 </div>
               ))}
             </div>
@@ -459,15 +459,15 @@ function BooksView({ data }) {
         const dlUrl = b.download_url || b.pdf || b.epub || (iaId ? `https://archive.org/download/${iaId}/${iaId}.pdf` : '')
         const safeName = title.replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.pdf'
         return (
-          <div key={i} style={{ padding: 14, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <div key={i} style={{ padding: 14, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             {cover && (
-              <img src={cover} alt={title} loading="lazy" style={{ width: 68, height: 100, objectFit: 'cover', borderRadius: 8, flex: 'none', background: '#09090b' }} />
+              <img src={cover} alt={title} loading="lazy" style={{ width: 68, height: 100, objectFit: 'cover', borderRadius: 8, flex: 'none', background: 'var(--panel-2)' }} />
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
-              <strong style={{ fontSize: 14.5, color: '#fafafa', lineHeight: 1.3 }}>{title}</strong>
-              {author && <span style={{ fontSize: 12.5, color: '#D9FF3F' }}>{author}</span>}
-              {year && <span className="metric" style={{ fontSize: 11.5, color: '#8f8f99' }}>First published {year}</span>}
-              {desc && <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45, marginTop: 2 }}>{String(desc).slice(0, 120)}</p>}
+              <strong style={{ fontSize: 14.5, color: 'var(--ink)', lineHeight: 1.3 }}>{title}</strong>
+              {author && <span style={{ fontSize: 12.5, color: 'var(--ink)' }}>{author}</span>}
+              {year && <span className="metric" style={{ fontSize: 11.5, color: 'var(--muted)' }}>First published {year}</span>}
+              {desc && <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, marginTop: 2 }}>{String(desc).slice(0, 120)}</p>}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {dlUrl ? (
                   <button
@@ -503,13 +503,13 @@ function WikiView({ data }) {
   const thumb = data.thumbnail?.source || data.thumbnail || data.image || ''
   const url = data.content_urls?.desktop?.page || data.url || data.link || ''
   return (
-    <div style={{ padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 14 }}>
+    <div style={{ padding: 20, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)', display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        {thumb && <img src={thumb} alt={title} style={{ width: 110, maxHeight: 140, objectFit: 'cover', borderRadius: 12, background: '#09090b' }} />}
+        {thumb && <img src={thumb} alt={title} style={{ width: 110, maxHeight: 140, objectFit: 'cover', borderRadius: 12, background: 'var(--panel-2)' }} />}
         <div style={{ flex: 1, minWidth: 200 }}>
-          <h3 style={{ fontSize: 22, fontWeight: 700, color: '#fafafa', marginBottom: 6 }}>{title}</h3>
-          {data.description && data.extract && <div style={{ fontSize: 13, color: '#38bdf8', marginBottom: 8 }}>{data.description}</div>}
-          <div style={{ fontSize: 14.5, color: '#e4e4e7', lineHeight: 1.7 }}>{formatRichText(summary)}</div>
+          <h3 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>{title}</h3>
+          {data.description && data.extract && <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>{data.description}</div>}
+          <div style={{ fontSize: 14.5, color: 'var(--text)', lineHeight: 1.7 }}>{formatRichText(summary)}</div>
         </div>
       </div>
       {url && (
@@ -549,11 +549,11 @@ function TempNumberView({ data }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {active && (
-        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.28)', display: 'grid', gap: 10 }}>
+        <div style={{ padding: 16, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'grid', gap: 10 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F' }}>Active SMS Inbox</div>
-              <div className="metric" style={{ fontSize: 17, color: '#fafafa' }}>{active}</div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)' }}>Active SMS Inbox</div>
+              <div className="metric" style={{ fontSize: 17, color: 'var(--ink)' }}>{active}</div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn btn-primary" onClick={async () => { await copy(active); toast('Number copied') }}>
@@ -565,13 +565,13 @@ function TempNumberView({ data }) {
             </div>
           </div>
           {messages.length === 0 ? (
-            <p style={{ fontSize: 13, color: '#a1a1aa' }}>No SMS yet for this number. Send a code and tap Refresh SMS.</p>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>No SMS yet for this number. Send a code and tap Refresh SMS.</p>
           ) : (
             <div style={{ display: 'grid', gap: 8 }}>
               {messages.map((m, i) => (
-                <div key={i} style={{ padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                  <div style={{ fontSize: 12, color: '#8f8f99' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
-                  <div style={{ fontSize: 14, color: '#fafafa', marginTop: 4 }}>{m.text || m.body || m.message || String(m)}</div>
+                <div key={i} style={{ padding: 12, borderRadius: 10, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>From: {m.from || m.sender || 'Unknown'} {m.time ? `· ${m.time}` : ''}</div>
+                  <div style={{ fontSize: 14, color: 'var(--ink)', marginTop: 4 }}>{m.text || m.body || m.message || String(m)}</div>
                 </div>
               ))}
             </div>
@@ -583,7 +583,7 @@ function TempNumberView({ data }) {
           const num = typeof n === 'string' ? n : (n.number || n.phone || n.value || '')
           const country = typeof n === 'object' ? (n.country || n.region || '') : ''
           return (
-            <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left', borderColor: active === num ? 'rgba(217,255,63,0.5)' : undefined }} onClick={() => checkMessages(n)}>
+            <button key={i} className="tool-card" style={{ minHeight: 'auto', textAlign: 'left', borderColor: active === num ? 'var(--ink)' : undefined }} onClick={() => checkMessages(n)}>
               <span className="ico"><RiSmartphoneLine /></span>
               <b className="metric">{num}</b>
               {country && <span>{country}</span>}
@@ -603,11 +603,11 @@ function GDriveView({ data }) {
   const size = data.size || data.fileSize || ''
   if (!dl) return null
   return (
-    <div style={{ padding: 20, borderRadius: 16, background: 'rgba(217,255,63,0.06)', border: '1px solid rgba(217,255,63,0.3)', display: 'grid', gap: 14 }}>
+    <div style={{ padding: 20, borderRadius: 16, background: 'var(--lime-wash)', border: '1px solid var(--line-strong)', display: 'grid', gap: 14 }}>
       <div>
-        <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 4 }}>Direct Download Ready</div>
-        <h3 style={{ fontSize: 18, fontWeight: 700, color: '#fafafa', wordBreak: 'break-word' }}>{name}</h3>
-        {size && <div className="metric" style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 4 }}>{size}</div>}
+        <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)', marginBottom: 4 }}>Direct Download Ready</div>
+        <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', wordBreak: 'break-word' }}>{name}</h3>
+        {size && <div className="metric" style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4 }}>{size}</div>}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <a className="btn btn-primary" href={dl} target="_blank" rel="noreferrer" download>
@@ -633,23 +633,23 @@ function RecipeView({ data }) {
         const ingredients = Array.isArray(r.ingredients) ? r.ingredients : (typeof r.ingredients === 'string' ? r.ingredients.split('\n').filter(Boolean) : [])
         const steps = Array.isArray(r.instructions) ? r.instructions : (typeof r.instructions === 'string' ? r.instructions.split('\n').filter(Boolean) : (r.strInstructions ? [r.strInstructions] : []))
         return (
-          <div key={i} style={{ padding: 18, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: 14 }}>
+          <div key={i} style={{ padding: 18, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)', display: 'grid', gap: 14 }}>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
               {img && <img src={img} alt={title} loading="lazy" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 12, flex: 'none' }} />}
-              <h3 style={{ fontSize: 19, fontWeight: 700, color: '#fafafa', flex: 1, minWidth: 160 }}>{title}</h3>
+              <h3 style={{ fontSize: 19, fontWeight: 700, color: 'var(--ink)', flex: 1, minWidth: 160 }}>{title}</h3>
             </div>
             {ingredients.length > 0 && (
               <div>
-                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#D9FF3F', marginBottom: 6 }}>Ingredients</div>
-                <ul style={{ paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13.5, color: '#e4e4e7' }}>
+                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink)', marginBottom: 6 }}>Ingredients</div>
+                <ul style={{ paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13.5, color: 'var(--text)' }}>
                   {ingredients.map((ing, idx) => <li key={idx}>{typeof ing === 'string' ? ing : JSON.stringify(ing)}</li>)}
                 </ul>
               </div>
             )}
             {steps.length > 0 && (
               <div>
-                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8', marginBottom: 6 }}>Instructions</div>
-                <div style={{ fontSize: 13.5, color: '#e4e4e7', lineHeight: 1.65 }}>
+                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--muted)', marginBottom: 6 }}>Instructions</div>
+                <div style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.65 }}>
                   {steps.map((s, idx) => <p key={idx} style={{ marginBottom: 6 }}>{typeof s === 'string' ? s : JSON.stringify(s)}</p>)}
                 </div>
               </div>
@@ -676,11 +676,11 @@ function MediaFallbackView({ tool, data }) {
   const dlName = `${tool.slug}.${isVid ? 'mp4' : 'png'}`
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ borderRadius: 16, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ borderRadius: 16, overflow: 'hidden', background: 'var(--panel-2)', border: '1px solid var(--line)' }}>
         {isVid ? (
           <video controls playsInline preload="metadata" src={isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc)} style={{ width: '100%', maxHeight: 480, display: 'block', background: '#000' }} />
         ) : (
-          <img src={isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc)} alt={tool.name} style={{ width: '100%', maxHeight: 480, objectFit: 'contain', display: 'block', background: '#09090b' }} />
+          <img src={isLocalUrl(imgSrc) ? imgSrc : proxyUrl(imgSrc)} alt={tool.name} style={{ width: '100%', maxHeight: 480, objectFit: 'contain', display: 'block', background: 'var(--panel-2)' }} />
         )}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -711,17 +711,17 @@ function AnimeMangaView({ data }) {
         const synopsis = attr.synopsis || attr.description || ''
         const url = item.url || attr.url || ''
         return (
-          <div key={i} style={{ borderRadius: 16, overflow: 'hidden', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
-            {cover && <img src={cover} alt={title} loading="lazy" style={{ width: '100%', height: 220, objectFit: 'cover', background: '#09090b' }} />}
+          <div key={i} style={{ borderRadius: 16, overflow: 'hidden', background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column' }}>
+            {cover && <img src={cover} alt={title} loading="lazy" style={{ width: '100%', height: 220, objectFit: 'cover', background: 'var(--panel-2)' }} />}
             <div style={{ padding: 14, display: 'grid', gap: 6, flex: 1 }}>
-              <strong style={{ fontSize: 15, color: '#fafafa', lineHeight: 1.3 }}>{title}</strong>
+              <strong style={{ fontSize: 15, color: 'var(--ink)', lineHeight: 1.3 }}>{title}</strong>
               {(rating || status) && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {rating && <span className="tag" style={{ color: '#D9FF3F' }}>★ {rating}</span>}
+                  {rating && <span className="tag" style={{ color: 'var(--ink)' }}>★ {rating}</span>}
                   {status && <span className="tag">{status}</span>}
                 </div>
               )}
-              {synopsis && <p style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(synopsis).slice(0, 130)}{String(synopsis).length > 130 ? '…' : ''}</p>}
+              {synopsis && <p style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>{String(synopsis).slice(0, 130)}{String(synopsis).length > 130 ? '…' : ''}</p>}
               {url && (
                 <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={url} target="_blank" rel="noreferrer">
                   <RiExternalLinkLine /> Details
@@ -744,7 +744,7 @@ function GofileView({ data }) {
     ''
 
   if (!link) {
-    return <p style={{ fontSize: 13.5, color: '#a1a1aa' }}>No download link returned.</p>
+    return <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>No download link returned.</p>
   }
 
   return (
@@ -758,9 +758,9 @@ function GofileView({ data }) {
           flex: '1 1 260px',
           padding: '12px 14px',
           borderRadius: 12,
-          background: 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.1)',
-          color: '#fafafa',
+          background: 'var(--panel)',
+          border: '1px solid var(--line)',
+          color: 'var(--ink)',
           fontSize: 13.5,
           outline: 'none'
         }}
@@ -850,20 +850,20 @@ export default function ResultView({ tool, data }) {
     <div style={{ display: 'grid', gap: 18 }}>
       {(title || author || duration || description) && (
         <div style={{ display: 'grid', gap: 8 }}>
-          {title && <h3 style={{ fontSize: 20, fontWeight: 700, color: '#f5f5f7', lineHeight: 1.3 }}>{title}</h3>}
+          {title && <h3 style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{title}</h3>}
           {(author || duration) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: '#a1a1aa' }}>
-              {author && <span>By <strong style={{ color: '#e4e4e7' }}>{author}</strong></span>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: 'var(--muted)' }}>
+              {author && <span>By <strong style={{ color: 'var(--text)' }}>{author}</strong></span>}
               {duration && <span className="tag">{duration}</span>}
             </div>
           )}
-          {description && <p style={{ fontSize: 13.5, color: '#b4b4bc', lineHeight: 1.6 }}>{String(description).slice(0, 420)}</p>}
+          {description && <p style={{ fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.6 }}>{String(description).slice(0, 420)}</p>}
         </div>
       )}
 
       {primaryVideo && (
         <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ borderRadius: 16, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ borderRadius: 16, overflow: 'hidden', background: 'var(--panel-2)', border: '1px solid var(--line)' }}>
             <video
               controls
               playsInline
@@ -902,8 +902,8 @@ export default function ResultView({ tool, data }) {
       )}
 
       {primaryAudio && (
-        <div style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#D9FF3F', fontWeight: 600 }}>
+        <div style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink)', fontWeight: 600 }}>
             <RiVolumeUpLine /> Audio Ready
           </div>
           <audio controls src={proxyUrl(primaryAudio)} style={{ width: '100%' }} />
@@ -924,8 +924,8 @@ export default function ResultView({ tool, data }) {
       {images.length > 0 && !primaryVideo && (
         <div style={{ display: 'grid', gridTemplateColumns: images.length > 1 ? 'repeat(auto-fill, minmax(220px, 1fr))' : '1fr', gap: 12 }}>
           {images.map((img, i) => (
-            <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: '#09090b', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
-              <img src={isLocalUrl(img.url) ? img.url : proxyUrl(img.url)} alt={img.label || `Result ${i + 1}`} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', display: 'block', background: '#09090b' }} loading="lazy" />
+            <div key={img.url} style={{ borderRadius: 14, overflow: 'hidden', background: 'var(--panel-2)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column' }}>
+              <img src={isLocalUrl(img.url) ? img.url : proxyUrl(img.url)} alt={img.label || `Result ${i + 1}`} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', display: 'block', background: 'var(--panel-2)' }} loading="lazy" />
               <div style={{ display: 'flex', gap: 8, padding: 10, justifyContent: 'space-between' }}>
                 <button className="btn btn-primary" style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }} onClick={() => download(isLocalUrl(img.url) ? img.url : proxyUrl(img.url, `${tool.slug}-${i + 1}.png`), `${tool.slug}-${i + 1}.png`)}>
                   <RiDownloadLine /> Download
@@ -940,9 +940,9 @@ export default function ResultView({ tool, data }) {
       )}
 
       {mainText && (
-        <div style={{ display: 'grid', gap: 10, padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+        <div style={{ display: 'grid', gap: 10, padding: 20, borderRadius: 16, background: 'var(--panel)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#D9FF3F', fontWeight: 600 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink)', fontWeight: 600 }}>
               <RiFileTextLine /> Response
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -964,9 +964,9 @@ export default function ResultView({ tool, data }) {
             const isLang = ['from', 'to', 'detected', 'detected_language', 'detectedlanguage', 'lang', 'language'].includes(k.toLowerCase())
             const displayVal = isLang ? fullLang(v) : String(v)
             return (
-              <div key={k} style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8f8f99', marginBottom: 4 }}>{labelize(k)}</div>
-                <div style={{ fontSize: 13.5, color: '#f5f5f7', fontWeight: 500, wordBreak: 'break-word' }}>{displayVal}</div>
+              <div key={k} style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--panel)', border: '1px solid var(--line)' }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--muted)', marginBottom: 4 }}>{labelize(k)}</div>
+                <div style={{ fontSize: 13.5, color: 'var(--ink)', fontWeight: 500, wordBreak: 'break-word' }}>{displayVal}</div>
               </div>
             )
           })}
@@ -980,9 +980,9 @@ export default function ResultView({ tool, data }) {
             const itemTitle = item.title || item.name || item.label || item.word || item.match || item.endpoint || item.slug || item.key || Object.values(item).find(v => typeof v === 'string') || `Entry ${idx + 1}`
             const itemSub = item.description || item.definition || item.snippet || item.score || item.status || item.author || item.date || Object.entries(item).filter(([k, v]) => typeof v === 'number' || (typeof v === 'string' && v !== itemTitle && !/^https?:/.test(v))).slice(0, 3).map(([k, v]) => `${labelize(k)}: ${v}`).join(' · ')
             return (
-              <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <strong style={{ fontSize: 14, color: '#f5f5f7', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
-                {itemSub && <span style={{ fontSize: 12.5, color: '#a1a1aa', lineHeight: 1.5 }}>{String(itemSub).slice(0, 200)}</span>}
+              <div key={idx} style={{ padding: 14, borderRadius: 14, background: 'var(--panel)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <strong style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.35 }}>{String(itemTitle)}</strong>
+                {itemSub && <span style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>{String(itemSub).slice(0, 200)}</span>}
                 {isHttpUrl(itemUrl) && !isPageUrl(itemUrl) && (
                   <a className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12, marginTop: 'auto' }} href={itemUrl} target="_blank" rel="noreferrer">
                     <RiExternalLinkLine /> Open
